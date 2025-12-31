@@ -25,6 +25,8 @@ function _bindUI(){
     if(ss){ ss.classList.add('hide'); ss.classList.remove('show') }
     const hud = document.getElementById('hud')
     if(hud){ hud.classList.remove('hide'); hud.classList.add('show') }
+    // show top controls (level/xp/lives/fullscreen/pause)
+    try{ const top = document.getElementById('topControls'); if(top){ top.classList.remove('hide'); top.classList.add('show') } }catch(e){}
     // ensure other overlays hidden
     const p = document.getElementById('pauseScreen'); if(p){ p.classList.add('hide'); p.classList.remove('show') }
     const lu = document.getElementById('levelUp'); if(lu){ lu.classList.add('hide'); lu.classList.remove('show') }
@@ -43,6 +45,8 @@ function _bindUI(){
     if(go){ go.classList.add('hide'); go.classList.remove('show') }
     const hud = document.getElementById('hud')
     if(hud){ hud.classList.remove('hide'); hud.classList.add('show') }
+    // show top controls after restart as well
+    try{ const top = document.getElementById('topControls'); if(top){ top.classList.remove('hide'); top.classList.add('show') } }catch(e){}
     // hide other overlays
     const p = document.getElementById('pauseScreen'); if(p){ p.classList.add('hide'); p.classList.remove('show') }
     const lu = document.getElementById('levelUp'); if(lu){ lu.classList.add('hide'); lu.classList.remove('show') }
@@ -55,6 +59,16 @@ function _bindUI(){
 
   const resumeBtn = document.getElementById('resumeBtn')
   if(resumeBtn) resumeBtn.addEventListener('click', ()=> game.togglePause())
+
+  // mobile pause button
+  const pauseBtn = document.getElementById('pauseBtn')
+  if(pauseBtn){
+    // toggle pause and update icon
+    pauseBtn.addEventListener('click', ()=>{
+      try{ game.togglePause() }catch(e){}
+      try{ pauseBtn.textContent = game.paused ? '▶' : '⏸' }catch(e){}
+    })
+  }
 
   // volume slider in pause screen
   const volMusic = document.getElementById('volumeMusic')
@@ -92,6 +106,10 @@ function isMobileDevice(){
 
 function enableMobileControls(){
   if(!isMobileDevice()) return
+  // mark game as mobile and apply adjustments
+  try{ game.isMobile = true; if(game.applyMobileSettings) game.applyMobileSettings() }catch(e){}
+  // show top controls on mobile
+  try{ const top = document.getElementById('topControls'); if(top){ top.classList.remove('hide'); top.classList.add('show') } }catch(e){}
   const joyL = document.getElementById('joyLeft')
   const joyR = document.getElementById('joyRight')
   if(joyL){ joyL.classList.remove('hide'); joyL.classList.add('show') }

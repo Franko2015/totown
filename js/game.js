@@ -27,6 +27,7 @@ export default class Game {
     this.loop = new GameLoop(this.update.bind(this), this.render.bind(this))
     this.input = new Input(canvas)
     this.camera = new Camera(this.width, this.height, this.worldWidth, this.worldHeight)
+    this.isMobile = false
 
     this.waveSystem = new WaveSystem(this)
     this.spawnSystem = new SpawnSystem(this)
@@ -228,7 +229,9 @@ render(){
   ctx.fillStyle = '#081218'
   ctx.fillRect(0, 0, this.width, this.height)
 
-  // translate world to camera
+  // apply camera zoom and translate world to camera
+  ctx.save()
+  ctx.scale(this.camera.zoom, this.camera.zoom)
   ctx.translate(-this.camera.x, -this.camera.y)
 
   // draw biome tiles
@@ -259,6 +262,7 @@ render(){
   // draw particles in world space
   this.particles.draw(ctx)
 
+  ctx.restore()
   ctx.restore()
 
     // draw dynamic reticle in screen space
@@ -352,6 +356,25 @@ _updateHUD(){
     // ensure camera fits and follows player
     try{ this.camera.viewW = this.width; this.camera.viewH = this.height }catch(e){}
     try{ this.camera.follow(this.player) }catch(e){}
+    // apply mobile adjustments if flagged
+    try{ if(this.isMobile) this.applyMobileSettings() }catch(e){}
+  }
+
+  applyMobileSettings(){
+    // reduce player speed and zoom out a bit to show more world on small screens
+    if(this.player){
+      this.player.speed = Math.max(140, this.player.speed * 0.7)
+    }
+    if(this.camera){
+      // zoom <1 => zoom out (show more world)
+      this.camera.zoom = 0.85
+      // ensure camera uses updated view sizes
+      this.camera.viewW = this.width
+      this.camera.viewH = this.height
+      this.camera.follow(this.player)
+    }
+    // make UI smaller via body class so CSS can adapt
+    try{ document.documentElement.classList.add('mobile-game') }catch(e){}
   }
 
   resize(w,h){
