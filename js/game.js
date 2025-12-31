@@ -7,6 +7,7 @@ import Enemy from './entities/Enemy.js'
 import Bullet from './entities/Bullet.js'
 import WaveSystem from './systems/WaveSystem.js'
 import SpawnSystem from './systems/SpawnSystem.js'
+import ParticleSystem from './ParticleSystem.js'
 
 export default class Game {
   constructor(canvas, ctx, audio) {
@@ -29,6 +30,7 @@ export default class Game {
 
     this.waveSystem = new WaveSystem(this)
     this.spawnSystem = new SpawnSystem(this)
+    this.particles = new ParticleSystem(this)
 
     this.player = null
     this.kills = 0
@@ -139,6 +141,7 @@ export default class Game {
     // update systems
     this.waveSystem.update(dt)
     this.spawnSystem.update(dt)
+    this.particles.update(dt)
 
     // update entities
     for (const e of this.entities) e.update(dt)
@@ -158,6 +161,12 @@ export default class Game {
             this.kills += 1
             // grant XP on kill
             this.addXp(10)
+            // spawn explosion at enemy center (world coords)
+            try{ this.particles.spawnExplosion(en.x + en.w/2, en.y + en.h/2, {count:28}) }catch(e){}
+          }
+          else {
+            // hit spark even if not killed
+            try{ this.particles.spawn(b.x + b.w/2, b.y + b.h/2, {count:6,color:'rgba(255,220,120,1)',size:2}) }catch(e){}
           }
           break
         }
@@ -288,7 +297,27 @@ render(){
   for (const b of this.bullets) b.draw(ctx)
   for (const en of this.enemies) en.draw(ctx)
 
+  // draw particles in world space
+  this.particles.draw(ctx)
+
   ctx.restore()
+
+    // draw dynamic reticle in screen space
+    try{
+      const mx = this.input.mouse.x
+      const my = this.input.mouse.y
+      ctx.save()
+      // reticle outer glow
+      ctx.beginPath(); ctx.fillStyle='rgba(255,255,200,0.08)'; ctx.arc(mx,my,18,0,Math.PI*2); ctx.fill()
+      // reticle center
+      ctx.beginPath(); ctx.fillStyle='rgba(255,255,200,0.95)'; ctx.arc(mx,my,4,0,Math.PI*2); ctx.fill()
+      // small crosshair
+      ctx.strokeStyle = 'rgba(255,255,255,0.6)'
+      ctx.lineWidth = 1
+      ctx.beginPath(); ctx.moveTo(mx-10,my); ctx.lineTo(mx-4,my); ctx.moveTo(mx+4,my); ctx.lineTo(mx+10,my);
+      ctx.moveTo(mx,my-10); ctx.lineTo(mx,my-4); ctx.moveTo(mx,my+4); ctx.lineTo(mx,my+10); ctx.stroke()
+      ctx.restore()
+    }catch(e){}
 }
 
 spawnBullet(x, y, vx, vy, opts = {}){
