@@ -83,6 +83,32 @@ function _bindUI(){
 if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', _bindUI)
 else _bindUI()
 
+// mobile detection and enable virtual joysticks
+function isMobileDevice(){
+  try{
+    return ('ontouchstart' in window) || (navigator.maxTouchPoints && navigator.maxTouchPoints>0) || window.matchMedia && window.matchMedia('(pointer:coarse)').matches || /Mobi|Android|iPhone|iPad|iPod|Windows Phone/i.test(navigator.userAgent)
+  }catch(e){ return false }
+}
+
+function enableMobileControls(){
+  if(!isMobileDevice()) return
+  const joyL = document.getElementById('joyLeft')
+  const joyR = document.getElementById('joyRight')
+  if(joyL){ joyL.classList.remove('hide'); joyL.classList.add('show') }
+  if(joyR){ joyR.classList.remove('hide'); joyR.classList.add('show') }
+  // adjust start instructions for touch
+  const startP = document.querySelector('#startScreen p')
+  if(startP) startP.textContent = 'Sticks táctiles: mueve con el izquierdo y ataca con el derecho.'
+  // initialize reticle to canvas center so player sees aim
+  try{
+    const rect = canvas.getBoundingClientRect()
+    if(game && game.input){ game.input.mouse.x = rect.width/2; game.input.mouse.y = rect.height/2 }
+  }catch(e){}
+}
+
+if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ()=>{ enableMobileControls() })
+else enableMobileControls()
+
 // stop audio when page hidden
 document.addEventListener('visibilitychange', ()=>{
   if(document.hidden){ audio.pauseBackground() } else { audio.resumeBackground() }
