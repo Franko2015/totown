@@ -1,0 +1,62 @@
+:root{
+  --ui-bg: rgba(0,0,0,0.6);
+  --accent: #ff5252;
+  --muted: rgba(255,255,255,0.06);
+}
+
+*{ box-sizing:border-box; font-family: Inter, Arial, Helvetica, sans-serif }
+
+html,body{ height:100%; margin:0; background:#071018; color:#eef0f2 }
+
+/* Canvas full viewport */
+#gameCanvas{ position:fixed; inset:0; width:100vw; height:100vh; display:block; background: linear-gradient(180deg,#071017 0%, #071a1f 60%); }
+
+/* UI overlays */
+.overlay{ position:fixed; z-index:60; color:#fafafa; text-align:center }
+.overlay.show{ display:flex }
+.overlay.hide{ display:none }
+
+.overlay.hud{ right:12px; top:12px; left:auto }
+
+/* Centered screens */
+#startScreen, #gameOver, #pauseScreen, #levelUp{
+  inset:0; position:fixed; flex-direction:column; align-items:center; justify-content:center;
+  background: linear-gradient(rgba(3,6,8,0.6), rgba(0,0,0,0.55)); z-index:80; backdrop-filter:blur(4px);
+}
+
+#startScreen h1{ font-size:48px; margin:6px 0 }
+#startScreen p{ opacity:0.85 }
+#gameOver h2{ font-size:36px }
+
+/* HUD */
+#hud{ display:flex; gap:10px; align-items:center; background: rgba(0,0,0,0.22); padding:8px 12px; border-radius:10px }
+#hud > div{ background: rgba(0,0,0,0.18); padding:6px 10px; border-radius:6px; font-weight:600 }
+
+#fullscreenBtn, #resumeBtn, #startBtn, #restartBtn{ padding:8px 12px; background:var(--accent); border:none; color:#fff; border-radius:8px; cursor:pointer }
+#fullscreenBtn{ background:transparent; border:1px solid rgba(255,255,255,0.06) }
+
+#pauseScreen, #levelUp{ z-index:90 }
+#levelUp .lvl-opts{ display:flex; gap:12px; margin-top:14px }
+#levelUp button[data-upgrade]{ padding:10px 14px; border-radius:8px; background:linear-gradient(180deg,#ff7b7b,#ff4a4a); border:none; color:#fff; cursor:pointer }
+
+#lives{ width:160px; height:14px; background:#300; border-radius:8px; overflow:hidden }
+#lives>i{ display:block; height:100%; background:#e44; width:100% }
+
+/* small responsive tweaks */
+@media (max-width:600px){ #startScreen h1{ font-size:28px } #hud{ gap:6px } }
+
+/* Virtual joystick styles (mobile) */
+.joy{ position:fixed; bottom:24px; width:140px; height:140px; border-radius:50%; z-index:120; touch-action:none; display:none }
+.joy .joy-base{ position:absolute; inset:0; border-radius:50%; background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.04), rgba(0,0,0,0.35)); box-shadow: inset 0 6px 18px rgba(0,0,0,0.6) }
+.joy .joy-knob{ position:absolute; width:56px; height:56px; left:50%; top:50%; transform:translate(-50%,-50%); border-radius:50%; background: linear-gradient(180deg,#fff,#e6e6e6); box-shadow:0 8px 20px rgba(0,0,0,0.6); opacity:0.95 }
+
+/* left and right positions */
+#joyLeft{ left:18px }
+#joyRight{ right:18px }
+
+/* show on touch-capable devices or small screens */
+@media (pointer:coarse), (max-width:900px){
+  .joy{ display:block }
+  /* hide desktop-only HUD elements that overlap */
+  #hud{ right:12px; top:12px }
+}

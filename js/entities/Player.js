@@ -1,0 +1,124 @@
+import Entity from '../engine/Entity.js'
+
+export default class Player extends Entity{
+  constructor(game, x,y){
+    super(game,x,y,36,36)
+    this.speed = 320
+    this.maxHp = 100
+    this.hp = this.maxHp
+    this.invulnerable = false
+    this._invTimer = 0
+    this.shootCooldown = 0.18
+    this._shootTimer = 0
+    this.damage = 25
+    this.defense = 0
+    this.shotLevel = 0
+  }
+
+  update(dt){
+    const input = this.game.input
+    let dx=0, dy=0
+    // movement from keyboard or left virtual stick
+    if(input.stickLeft && input.stickLeft.active){
+      dx = input.stickLeft.x
+      dy = input.stickLeft.y
+    } else {
+      if(input.isDown('w')) dy -= 1
+      if(input.isDown('s')) dy += 1
+      if(input.isDown('a')) dx -= 1
+      if(input.isDown('d')) dx += 1
+    }
+    // normalize
+    const len = Math.hypot(dx,dy) || 1
+    this.vx = (dx/len)*this.speed
+    this.vy = (dy/len)*this.speed
+    this.x += this.vx * dt
+    this.y += this.vy * dt
+
+    // shooting
+    this._shootTimer -= dt
+    // determine aim either from mouse or right stick
+    let aimX = this.game.input.mouse.x
+    let aimY = this.game.input.mouse.y
+    if(this.game.input.stickRight && this.game.input.stickRight.active){
+      // aim relative to player center
+      const cx = this.x + this.w/2
+      const cy = this.y + this.h/2
+      // right stick values are normalized -1..1; map to screen/world offset
+      const rect = this.game.canvas.getBoundingClientRect()
+      aimX = rect.width/2 + this.game.input.stickRight.x * rect.width*0.5
+      aimY = rect.height/2 + this.game.input.stickRight.y * rect.height*0.5
+      // map to world
+      const world = this.game.camera.screenToWorld(aimX, aimY)
+      aimX = world.x; aimY = world.y
+      this.game.input.mouse.down = true
+    }
+    if(this.game.input.mouse.down && this._shootTimer <= 0){
+      const world = {x: aimX, y: aimY}
+      const dirx = world.x - (this.x + this.w/2)
+      const diry = world.y - (this.y + this.h/2)
+      const norm = Math.hypot(dirx,diry) || 1
+      const speed = 900
+      const vx = (dirx/norm)*speed
+      const vy = (diry/norm)*speed
+      this.game.spawnBullet(this.x+this.w/2, this.y+this.h/2, vx, vy, {damage:this.damage})
+      // extra shot if upgraded
+      if(this.shotLevel >= 1){
+        const ang = Math.atan2(diry,dirx)
+        const spread = 0.12
+        const a1 = ang + spread
+        const a2 = ang - spread
+        this.game.spawnBullet(this.x+this.w/2, this.y+this.h/2, Math.cos(a1)*speed, Math.sin(a1)*speed, {damage:this.damage})
+      }
+      this._shootTimer = this.shootCooldown
+    }
+
+    // invulnerability timer
+    if(this.invulnerable){
+      this._invTimer -= dt
+      if(this._invTimer <= 0) this.invulnerable = false
+    }
+  }
+
+  draw(ctx){
+    ctx.save()
+    const cx = this.x + this.w/2
+    const cy = this.y + this.h/2
+    // compute aim angle from mouse
+    let ang = 0
+    try{
+      const mx = this.game.input.mouse.x
+      const my = this.game.input.mouse.y
+      const world = this.game.camera.screenToWorld(mx,my)
+      ang = Math.atan2(world.y - cy, world.x - cx)
+    }catch(e){}
+
+    // body
+    ctx.beginPath()
+    ctx.fillStyle = this.invulnerable ? 'rgba(255,200,200,0.95)' : '#66c2a5'
+    ctx.shadowColor = 'rgba(0,0,0,0.4)'
+    ctx.shadowBlur = 8
+    ctx.arc(cx, cy, Math.max(this.w,this.h)/2, 0, Math.PI*2)
+    ctx.fill()
+    ctx.shadowBlur = 0
+
+    // gun barrel
+    ctx.save()
+    ctx.translate(cx, cy)
+    ctx.rotate(ang)
+    ctx.fillStyle = '#223'
+    ctx.fillRect(10, -4, 18, 8)
+    ctx.restore()
+
+    // small center highlight
+    ctx.beginPath(); ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.arc(cx-4, cy-4, 4,0,Math.PI*2); ctx.fill()
+    ctx.restore()
+  }
+
+  takeDamage(amount){
+    const dmg = Math.max(0, amount - this.defense)
+    this.hp -= dmg
+    this.invulnerable = true
+    this._invTimer = 1.0
+  }
+}
