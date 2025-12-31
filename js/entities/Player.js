@@ -37,26 +37,28 @@ export default class Player extends Entity{
 
     // shooting
     this._shootTimer -= dt
-    // determine aim either from mouse or right stick
-    let aimX = this.game.input.mouse.x
-    let aimY = this.game.input.mouse.y
+    // determine aim either from mouse (desktop) or right stick (mobile)
+    let aimWorld = null
     if(this.game.input.stickRight && this.game.input.stickRight.active){
-      // aim relative to player center
-      const cx = this.x + this.w/2
-      const cy = this.y + this.h/2
-      // right stick values are normalized -1..1; map to screen/world offset
+      // right stick aiming: map stick to screen offset then to world coords
       const rect = this.game.canvas.getBoundingClientRect()
-      aimX = rect.width/2 + this.game.input.stickRight.x * rect.width*0.5
-      aimY = rect.height/2 + this.game.input.stickRight.y * rect.height*0.5
-      // map to world
-      const world = this.game.camera.screenToWorld(aimX, aimY)
-      aimX = world.x; aimY = world.y
+      const sx = rect.width/2 + this.game.input.stickRight.x * rect.width * 0.5
+      const sy = rect.height/2 + this.game.input.stickRight.y * rect.height * 0.5
+      aimWorld = this.game.camera.screenToWorld(sx, sy)
+      // synthesize mouse.down so firing logic treats it as pressed
       this.game.input.mouse.down = true
+    } else {
+      // mouse aiming: convert mouse (screen) -> world so bullets go where cursor is
+      try{
+        const mx = this.game.input.mouse.x
+        const my = this.game.input.mouse.y
+        aimWorld = this.game.camera.screenToWorld(mx, my)
+      }catch(e){ aimWorld = null }
     }
-    if(this.game.input.mouse.down && this._shootTimer <= 0){
-      const world = {x: aimX, y: aimY}
-      const dirx = world.x - (this.x + this.w/2)
-      const diry = world.y - (this.y + this.h/2)
+
+    if(aimWorld && this.game.input.mouse.down && this._shootTimer <= 0){
+      const dirx = aimWorld.x - (this.x + this.w/2)
+      const diry = aimWorld.y - (this.y + this.h/2)
       const norm = Math.hypot(dirx,diry) || 1
       const speed = 900
       const vx = (dirx/norm)*speed
@@ -120,5 +122,6 @@ export default class Player extends Entity{
     this.hp -= dmg
     this.invulnerable = true
     this._invTimer = 1.0
+    try{ if(this.game && this.game.audio && this.game.audio.playPlayerHurt) this.game.audio.playPlayerHurt() }catch(e){}
   }
 }

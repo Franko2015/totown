@@ -58,63 +58,20 @@ export default class Game {
   _generateMap() {
     const map = []
     for (let j = 0; j < this.mapRows; j++) {
-    // improved background: gradient + subtle tile noise + small decorations
-    ctx.save()
-    // overall sky/ground tint
-    const g = ctx.createLinearGradient(0,0,0,this.height)
-    g.addColorStop(0,'#071017')
-    g.addColorStop(1,'#081a12')
-    ctx.fillStyle = g
-    ctx.fillRect(0,0,this.width,this.height)
-
-    // translate world to camera
-    ctx.translate(-this.camera.x, -this.camera.y)
-
-    // textured tiles with small trees/rocks
-    for(let r=0;r<this.mapRows;r++){
-      for(let c=0;c<this.mapCols;c++){
-        const b = this.map[r][c]
-        const x = c*this.tileSize, y = r*this.tileSize
-        // base color per biome
-        let base = '#0f2a46'
-        if(b===1) base='#152a18'
-        else if(b===2) base='#16351a'
-        else if(b===3) base='#3b2f1a'
-        ctx.fillStyle = base
-        ctx.fillRect(x,y,this.tileSize,this.tileSize)
-        // add noise overlay
-        ctx.fillStyle = 'rgba(0,0,0,0.06)'
-        const noise = this._randNoise(c,r)
-        if(noise>0.6){ ctx.fillRect(x+Math.random()*20, y+Math.random()*20, 6,6) }
-        // draw small tree or rock
-        if(noise>0.85 && b!==0){
-          ctx.fillStyle = '#0b2'
-          ctx.beginPath(); ctx.arc(x+this.tileSize*0.6, y+this.tileSize*0.35, 6,0,Math.PI*2); ctx.fill()
-          ctx.fillStyle = '#4a2'
-          ctx.fillRect(x+this.tileSize*0.58, y+this.tileSize*0.35, 4,6)
-        } else if(noise<0.05 && b===3){
-          ctx.fillStyle = '#6b4a2a'
-          ctx.fillRect(x+20,y+20,8,6)
-        }
+      const row = []
+      for (let i = 0; i < this.mapCols; i++) {
+        const n = this._randNoise(i, j)
+        // simple biome: 0=water,1=grass,2=forest,3=sand
+        let b = 1
+        if (n < 0.12) b = 0
+        else if (n < 0.45) b = 1
+        else if (n < 0.75) b = 2
+        else b = 3
+        row.push(b)
       }
+      map.push(row)
     }
-    this.entities = []
-    this.bullets = []
-    this.enemies = []
-    this.kills = 0
-    this.wave = 0
-    this.xp = 0
-    this.xpToNext = 100
-    this.level = 1
-    this.player = new Player(this, this.worldWidth / 2, this.worldHeight / 2)
-    this.entities.push(this.player)
-    this.waveSystem.reset()
-    // ensure overlays hidden on reset
-    try {
-      const g = document.getElementById('gameOver'); if (g) { g.classList.add('hide'); g.classList.remove('show') }
-      const p = document.getElementById('pauseScreen'); if (p) { p.classList.add('hide'); p.classList.remove('show') }
-      const lu = document.getElementById('levelUp'); if (lu) { lu.classList.add('hide'); lu.classList.remove('show') }
-    } catch (e) { }
+    return map
   }
 
   start() {
@@ -143,10 +100,10 @@ export default class Game {
     this.spawnSystem.update(dt)
     this.particles.update(dt)
 
-    // update entities
-    for (const e of this.entities) e.update(dt)
-    for (const b of this.bullets) b.update(dt)
-    for (const en of this.enemies) en.update(dt)
+        // update entities
+        for (const e of this.entities) e.update(dt)
+        for (const b of this.bullets) b.update(dt)
+        for (const en of this.enemies) en.update(dt)
 
     // collisions: bullets vs enemies
     for (let i = this.bullets.length - 1; i >= 0; i--) {
@@ -163,10 +120,12 @@ export default class Game {
             this.addXp(10)
             // spawn explosion at enemy center (world coords)
             try{ this.particles.spawnExplosion(en.x + en.w/2, en.y + en.h/2, {count:28}) }catch(e){}
+            try{ if(this.audio && this.audio.playEnemyDie) this.audio.playEnemyDie() }catch(e){}
           }
           else {
             // hit spark even if not killed
             try{ this.particles.spawn(b.x + b.w/2, b.y + b.h/2, {count:6,color:'rgba(255,220,120,1)',size:2}) }catch(e){}
+            try{ if(this.audio && this.audio.playEnemyHit) this.audio.playEnemyHit() }catch(e){}
           }
           break
         }
@@ -233,7 +192,7 @@ export default class Game {
     if (!el) return
     // show overlay and pause audio
     el.classList.add('show'); el.classList.remove('hide')
-    try { if (this.audio) this.audio.pauseBackground() } catch (e) { }
+    try { if (this.audio) { this.audio.pauseBackground(); if(this.audio.playLevelUp) this.audio.playLevelUp() } } catch (e) { }
 
     const title = el.querySelector('.lvl-title')
     if (title) title.textContent = `Nivel ${this.level} - Elige una mejora`
@@ -358,4 +317,46 @@ _updateHUD(){
     lifeEl.innerHTML = `<i style="width:${pct}%"></i>`
   }
 }
+
+  _init(){
+    this.reset()
+  }
+
+  reset(){
+    // stop whatever's running
+    try{ this.stop() }catch(e){}
+    // reset collections
+    this.entities = []
+    this.bullets = []
+    this.enemies = []
+    // reset systems
+    try{ this.waveSystem.reset() }catch(e){}
+    if(this.spawnSystem) this.spawnSystem.queue = []
+    // reset particles
+    this.particles = new ParticleSystem(this)
+    // reset player in center
+    const px = Math.max(20, Math.floor(this.worldWidth/2 - 18))
+    const py = Math.max(20, Math.floor(this.worldHeight/2 - 18))
+    this.player = new Player(this, px, py)
+    this.entities.push(this.player)
+
+    // basic counters/stats
+    this.kills = 0
+    this.wave = 0
+    this.isRunning = false
+    this.paused = false
+    this.xp = 0
+    this.level = 1
+    this.xpToNext = 100
+
+    // ensure camera fits and follows player
+    try{ this.camera.viewW = this.width; this.camera.viewH = this.height }catch(e){}
+    try{ this.camera.follow(this.player) }catch(e){}
+  }
+
+  resize(w,h){
+    this.width = w
+    this.height = h
+    if(this.camera){ this.camera.viewW = w; this.camera.viewH = h }
+  }
 }

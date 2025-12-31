@@ -16,10 +16,11 @@ function resizeCanvas(){
 window.addEventListener('resize', resizeCanvas)
 resizeCanvas()
 
-document.addEventListener('DOMContentLoaded', ()=>{
+function _bindUI(){
   const startBtn = document.getElementById('startBtn')
   if(!startBtn){ console.warn('startBtn not found in DOM') }
   else startBtn.addEventListener('click', ()=>{
+    console.log('start button clicked')
     const ss = document.getElementById('startScreen')
     if(ss){ ss.classList.add('hide'); ss.classList.remove('show') }
     const hud = document.getElementById('hud')
@@ -29,6 +30,8 @@ document.addEventListener('DOMContentLoaded', ()=>{
     const lu = document.getElementById('levelUp'); if(lu){ lu.classList.add('hide'); lu.classList.remove('show') }
     // resume audio on user gesture
     if(audio && audio.ctx && audio.ctx.state === 'suspended') audio.ctx.resume()
+    // optionally play start ping then background
+    try{ if(audio && audio.playStart) audio.playStart() }catch(e){}
     audio.playBackground()
     try{ game.start() }catch(err){ console.error('game.start() error:', err) }
   })
@@ -52,7 +55,33 @@ document.addEventListener('DOMContentLoaded', ()=>{
 
   const resumeBtn = document.getElementById('resumeBtn')
   if(resumeBtn) resumeBtn.addEventListener('click', ()=> game.togglePause())
-})
+
+  // volume slider in pause screen
+  const volMusic = document.getElementById('volumeMusic')
+  const volSfx = document.getElementById('volumeSfx')
+  if(volMusic){
+    try{ if(audio && audio.musicGain) volMusic.value = audio.musicGain.gain.value }catch(e){}
+    volMusic.addEventListener('input', (ev)=>{ try{ if(audio && audio.setMusicVolume) audio.setMusicVolume(ev.currentTarget.value) }catch(e){} })
+  }
+  if(volSfx){
+    try{ if(audio && audio.sfxGain) volSfx.value = audio.sfxGain.gain.value }catch(e){}
+    volSfx.addEventListener('input', (ev)=>{ try{ if(audio && audio.setSfxVolume) audio.setSfxVolume(ev.currentTarget.value) }catch(e){} })
+  }
+
+  // start-screen audio toggles
+  try{
+    const chkMusic = document.getElementById('chkMusic')
+    if(chkMusic) chkMusic.addEventListener('change', e=>{ try{ if(audio) audio.setMusicVolume(e.currentTarget.checked?0.6:0) }catch(err){} })
+    const map = [ ['chkShot','shot'], ['chkEnemyHit','enemyHit'], ['chkEnemyDie','enemyDie'], ['chkPlayerHurt','playerHurt'], ['chkLevelUp','levelUp'], ['chkStartSound','start'] ]
+    map.forEach(([id,key])=>{
+      const el = document.getElementById(id)
+      if(el) el.addEventListener('change', (ev)=>{ try{ if(audio) audio.setEnabled(key, ev.currentTarget.checked) }catch(err){} })
+    })
+  }catch(e){}
+}
+
+if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', _bindUI)
+else _bindUI()
 
 // stop audio when page hidden
 document.addEventListener('visibilitychange', ()=>{

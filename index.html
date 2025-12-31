@@ -10,6 +10,17 @@
   <div id="ui">
     <div id="startScreen" class="overlay show">
       <h1>Shooter 2D</h1>
+        <div class="start-audio-settings">
+          <h3>Audio</h3>
+          <label><input type="checkbox" id="chkMusic" checked> Música</label>
+          <div>EFX:</div>
+          <label><input type="checkbox" id="chkShot" checked> Disparo</label>
+          <label><input type="checkbox" id="chkEnemyHit" checked> Golpe enemigo</label>
+          <label><input type="checkbox" id="chkEnemyDie" checked> Muerte enemigo</label>
+          <label><input type="checkbox" id="chkPlayerHurt" checked> Daño jugador</label>
+          <label><input type="checkbox" id="chkLevelUp" checked> Nivel alcanzado</label>
+          <label><input type="checkbox" id="chkStartSound" checked> Sonido de inicio</label>
+        </div>
       <button id="startBtn">Iniciar</button>
       <p>WASD para moverse — Mouse para apuntar — Click para disparar</p>
     </div>
@@ -31,6 +42,12 @@
       <div id="pauseScreen" class="overlay hide">
         <h2>Pausa</h2>
         <button id="resumeBtn">Continuar</button>
+            <div class="pause-controls">
+              <label for="volumeMusic">Volumen música</label>
+              <input id="volumeMusic" type="range" min="0" max="1" step="0.01" value="0.6">
+              <label for="volumeSfx">Volumen efectos</label>
+              <input id="volumeSfx" type="range" min="0" max="1" step="0.01" value="0.9">
+            </div>
       </div>
 
       <div id="levelUp" class="overlay hide">
