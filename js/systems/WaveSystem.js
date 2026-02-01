@@ -28,5 +28,10 @@ export default class WaveSystem{
       const t = (Math.random() < Math.min(0.1*this.wave,0.5)) ? 'tank' : (Math.random()<0.2 ? 'fast' : 'basic')
       this.game.spawnSystem.queueSpawn(t)
     }
+    
+    // Spawn miniboss at level 5 and onwards (excluding level 10 which has the boss)
+    if (this.game.level >= 5 && this.game.level !== 10 && !this.game.miniBoss) {
+      this.game._spawnMiniBoss()
+    }
   }
 }

@@ -4,14 +4,28 @@ export default class Enemy extends Entity{
   constructor(game, x,y, type='basic'){
     super(game,x,y,32,32)
     this.type = type
+    // Base stats with level scaling (5% more HP per level)
+    const levelMultiplier = Math.pow(1.05, Math.max(0, game.level - 1))
     if(type==='fast'){
-      this.speed = 200; this.hp = 30; this.contactDamage = 10
+      this.speed = 200
+      this.maxHp = Math.ceil(30 * levelMultiplier)
+      this.hp = this.maxHp
+      this.contactDamage = 10
     } else if(type==='tank'){
-      this.speed = 90; this.hp = 180; this.contactDamage = 30
+      this.speed = 90
+      this.maxHp = Math.ceil(180 * levelMultiplier)
+      this.hp = this.maxHp
+      this.contactDamage = 30
     } else {
-      this.speed = 120; this.hp = 60; this.contactDamage = 15
+      this.speed = 120
+      this.maxHp = Math.ceil(60 * levelMultiplier)
+      this.hp = this.maxHp
+      this.contactDamage = 15
     }
     this.alive = true
+    // Tank shooting
+    this.shootTimer = 0
+    this.shootInterval = 1.5 // Tank shoots every 1.5 seconds
   }
 
   update(dt){
@@ -28,6 +42,25 @@ export default class Enemy extends Entity{
     this.vy = (dy/dist)*this.speed
     this.x += this.vx * dt
     this.y += this.vy * dt
+
+    // Tank shooting
+    if (this.type === 'tank') {
+      this.shootTimer -= dt
+      if (this.shootTimer <= 0) {
+        this._shoot(cx, cy, ex, ey)
+        this.shootTimer = this.shootInterval
+      }
+    }
+  }
+
+  _shoot(px, py, ex, ey) {
+    const dx = px - ex
+    const dy = py - ey
+    const norm = Math.hypot(dx, dy) || 1
+    const bulletSpeed = 350
+    const vx = (dx / norm) * bulletSpeed
+    const vy = (dy / norm) * bulletSpeed
+    this.game.spawnEnemyBullet(ex, ey, vx, vy, { damage: 20 })
   }
 
   draw(ctx){
@@ -54,8 +87,7 @@ export default class Enemy extends Entity{
     }
 
     // HP bar above
-    const maxHp = (this.type==='tank'?180:(this.type==='fast'?30:60))
-    const pct = Math.max(0,this.hp/maxHp)
+    const pct = Math.max(0, this.hp / this.maxHp)
     ctx.fillStyle = 'rgba(0,0,0,0.6)'
     ctx.fillRect(this.x, this.y-8, this.w,5)
     ctx.fillStyle = '#66c2a5'

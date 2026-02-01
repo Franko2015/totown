@@ -21,16 +21,37 @@ export default class Bullet extends Entity{
 
   draw(ctx){
     ctx.save()
-    // draw circle bullet (centered)
     const cx = this.x + this.w/2
     const cy = this.y + this.h/2
+    const radius = Math.max(2, this.w/2)
+    
+    // Outer glow
+    ctx.fillStyle = 'rgba(255, 220, 100, 0.3)'
     ctx.beginPath()
-    ctx.fillStyle = '#ffd66b'
-    ctx.shadowColor = 'rgba(255,200,100,0.6)'
-    ctx.shadowBlur = 8
-    ctx.arc(cx, cy, Math.max(2, this.w/2), 0, Math.PI*2)
+    ctx.arc(cx, cy, radius + 3, 0, Math.PI * 2)
     ctx.fill()
+    
+    // Inner glow
+    ctx.fillStyle = 'rgba(255, 240, 150, 0.5)'
+    ctx.beginPath()
+    ctx.arc(cx, cy, radius + 1, 0, Math.PI * 2)
+    ctx.fill()
+    
+    // Main bullet - bright yellow
+    ctx.beginPath()
+    ctx.fillStyle = '#FFFF00'
+    ctx.shadowColor = 'rgba(255, 220, 100, 0.8)'
+    ctx.shadowBlur = 10
+    ctx.arc(cx, cy, radius, 0, Math.PI*2)
+    ctx.fill()
+    
+    // Highlight
     ctx.shadowBlur = 0
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.7)'
+    ctx.beginPath()
+    ctx.arc(cx - 1, cy - 1, radius * 0.4, 0, Math.PI * 2)
+    ctx.fill()
+    
     ctx.restore()
   }
 }

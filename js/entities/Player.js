@@ -12,7 +12,13 @@ export default class Player extends Entity{
     this._shootTimer = 0
     this.damage = 25
     this.defense = 0
-    this.shotLevel = 0
+    this.dualShotLevel = 0
+    this.tripleShotLevel = 0
+    // Bonifications
+    this.xp2xActive = false
+    this.xp2xTimer = 0
+    // Skill points system (after level 10)
+    this.skillPoints = 0
   }
 
   update(dt){
@@ -63,15 +69,37 @@ export default class Player extends Entity{
       const speed = 900
       const vx = (dirx/norm)*speed
       const vy = (diry/norm)*speed
-      this.game.spawnBullet(this.x+this.w/2, this.y+this.h/2, vx, vy, {damage:this.damage})
-      // extra shot if upgraded
-      if(this.shotLevel >= 1){
+      
+      // Sistema de cañones:
+      // - Sin mejoras: 1 bala al centro
+      // - Doble Cañón: 2 balas (centro + ángulo según spread)
+      // - Triple Cañón: 3 balas (2 del doble + 1 extra al centro)
+      
+      if (this.dualShotLevel === 0) {
+        // Sin mejoras: 1 bala al centro
+        this.game.spawnBullet(this.x+this.w/2, this.y+this.h/2, vx, vy, {damage:this.damage})
+      } else {
+        // Doble Cañón activo: siempre 2 balas + spread variable según nivel
         const ang = Math.atan2(diry,dirx)
-        const spread = 0.12
+        let spread = 0.05  // Nivel 1: spread mínimo
+        if (this.dualShotLevel === 2) spread = 0.12  // Nivel 2: spread mediano
+        if (this.dualShotLevel === 3) spread = 0.20  // Nivel 3: spread grande
+        
+        // Primera bala (derecha del ángulo)
         const a1 = ang + spread
-        const a2 = ang - spread
         this.game.spawnBullet(this.x+this.w/2, this.y+this.h/2, Math.cos(a1)*speed, Math.sin(a1)*speed, {damage:this.damage})
+        
+        // Segunda bala (izquierda del ángulo)
+        const a2 = ang - spread
+        this.game.spawnBullet(this.x+this.w/2, this.y+this.h/2, Math.cos(a2)*speed, Math.sin(a2)*speed, {damage:this.damage})
+        
+        // Triple Cañón: suma 1 bala extra al centro (total: 3 balas)
+        // Solo se desbloquea si Doble Cañón está en nivel 3
+        if(this.tripleShotLevel >= 1 && this.dualShotLevel >= 3){
+          this.game.spawnBullet(this.x+this.w/2, this.y+this.h/2, vx, vy, {damage:this.damage})
+        }
       }
+      
       this._shootTimer = this.shootCooldown
     }
 

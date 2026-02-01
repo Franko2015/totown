@@ -30,6 +30,33 @@ export default class ParticleSystem{
     }
   }
 
+  // Efecto especial para pickups
+  spawnPickupEffect(x,y,type='xp2x'){
+    const count = 12
+    let color = 'rgba(255,200,100,1)'
+    if(type === 'heal') color = 'rgba(100,255,100,1)'
+    else if(type === 'bomb') color = 'rgba(255,100,50,1)'
+    
+    for(let i=0;i<count;i++){
+      const ang = (i/count)*Math.PI*2
+      const speed = 120 + Math.random()*80
+      const vx = Math.cos(ang)*speed
+      const vy = Math.sin(ang)*speed
+      this.particles.push({x,y,vx,vy,size:2+Math.random()*4,life:0.5+Math.random()*0.5,color,age:0,fade:true})
+    }
+  }
+
+  // Screen shake effect
+  spawnShockwave(x,y,radius=100){
+    const count = 16
+    for(let i=0;i<count;i++){
+      const ang = (i/count)*Math.PI*2
+      const vx = Math.cos(ang)*240
+      const vy = Math.sin(ang)*240
+      this.particles.push({x,y,vx,vy,size:3+Math.random()*2,life:0.3+Math.random()*0.2,color:'rgba(200,220,255,0.8)',age:0,fade:true})
+    }
+  }
+
   update(dt){
     for(let i=this.particles.length-1;i>=0;i--){
       const p = this.particles[i]
