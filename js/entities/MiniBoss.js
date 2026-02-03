@@ -3,7 +3,7 @@ import Entity from '../engine/Entity.js'
 export default class MiniBoss extends Entity {
   constructor(game, x, y) {
     super(game, x, y, 40, 40)
-    this.speed = 280 // Much faster than normal enemies
+    this.speed = 250 // Much faster than normal enemies
     // MiniBoss HP increases by 5% per level
     const levelMultiplier = Math.pow(1.05, Math.max(0, game.level - 5))
     this.maxHp = Math.ceil(800 * levelMultiplier)

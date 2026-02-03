@@ -8,9 +8,9 @@ export default class Player extends Entity{
     this.hp = this.maxHp
     this.invulnerable = false
     this._invTimer = 0
-    this.shootCooldown = 0.4
+    this.shootCooldown = 0.6
     this._shootTimer = 0
-    this.damage = 25
+    this.damage = 30
     this.defense = 0
     this.dualShotLevel = 0
     this.tripleShotLevel = 0
@@ -79,9 +79,9 @@ export default class Player extends Entity{
       } else {
         // Doble Cañón activo: siempre 2 balas + spread variable según nivel
         const ang = Math.atan2(diry,dirx)
-        let spread = 0.05  // Nivel 1: spread mínimo
+        let spread = 0.20  // Nivel 1: spread mínimo
         if (this.dualShotLevel === 2) spread = 0.12  // Nivel 2: spread mediano
-        if (this.dualShotLevel === 3) spread = 0.20  // Nivel 3: spread grande
+        if (this.dualShotLevel === 3) spread = 0.05  // Nivel 3: spread grande
         
         // Primera bala (derecha del ángulo)
         const a1 = ang + spread
@@ -123,12 +123,12 @@ export default class Player extends Entity{
 
     // body
     ctx.beginPath()
-    ctx.fillStyle = this.invulnerable ? 'rgba(255,200,200,0.95)' : '#66c2a5'
+    ctx.fillStyle = this.invulnerable ? 'rgba(223, 87, 87, 0.95)' : '#66c2a5'
     ctx.shadowColor = 'rgba(0,0,0,0.4)'
-    ctx.shadowBlur = 8
+    ctx.shadowBlur = 20
     ctx.arc(cx, cy, Math.max(this.w,this.h)/2, 0, Math.PI*2)
     ctx.fill()
-    ctx.shadowBlur = 0
+    ctx.shadowBlur = 15
 
     // gun barrel
     ctx.save()

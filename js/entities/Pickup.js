@@ -5,7 +5,7 @@ export default class Pickup extends Entity {
     super(game, x, y, 24, 24)
     this.type = type // 'xp2x', 'heal', 'bomb'
     this.alive = true
-    this.duration = 0.5 // time to float and disappear if not picked
+    this.duration = 15 // time to float and disappear if not picked
     this.timer = 0
   }
 
@@ -71,7 +71,7 @@ export default class Pickup extends Entity {
       try{ if(this.game.audio && this.game.audio.playPickup) this.game.audio.playPickup() }catch(e){}
     } else if (this.type === 'heal') {
       // Heal 10% of current max HP
-      const healAmount = Math.floor(player.maxHp * 0.1)
+      const healAmount = Math.floor(player.maxHp * 0.2)
       player.hp = Math.min(player.hp + healAmount, player.maxHp)
       try{ if(this.game.audio && this.game.audio.playHeal) this.game.audio.playHeal() }catch(e){}
     } else if (this.type === 'bomb') {

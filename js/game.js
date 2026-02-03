@@ -337,47 +337,54 @@ export default class Game {
   }
 
   addXp(amount) {
-    // Apply x2 multiplier if active
-    if (this.player && this.player.xp2xActive) {
-      amount *= 2
-    }
-    this.xp += amount
-    if (this.xp >= this.xpToNext) {
-      this.xp -= this.xpToNext
-      this.level += 1
-      this.xpToNext = Math.floor(this.xpToNext * 1.4)
-      
-      // Screen shake on level up
-      this.shakeStrength = 15
-      this.shakeTimer = 0.3
-      
-      // Milestone messages
-      let milestone = ''
-      if (this.level === 5) {
-        milestone = '⚡ VIENE MINIBOSS! ⚡'
-        this.shakeStrength = 20
-      } else if (this.level === 10) {
-        milestone = '💀 HA APARECIDO EL BOSS! 💀'
-        this.shakeStrength = 30
-        this._spawnBoss()
-      } else if (this.level % 5 === 0) {
-        milestone = `🎯 LEVEL ${this.level}! 🎯`
-        this.shakeStrength = 18
-      }
-      
-      if (milestone) {
-        this.milestoneMessage = milestone
-        this.milestoneTimer = 2.0
-      }
-      
-      // NUEVO SISTEMA: Cada nivel suma 1 punto a la bolsa
-      this.availableSkillPoints += 1
-      console.log(`✅ Ganaste 1 punto de habilidad. Total disponible: ${this.availableSkillPoints}`)
-      
-      // Abrir pantalla de mejoras para que el jugador pueda gastar o no
-      this._openLevelUp()
-    }
+  // Aplicar x2 si está activo
+  if (this.player && this.player.xp2xActive) {
+    amount *= 2
   }
+
+  this.xp += amount
+
+  // Subir todos los niveles que alcance la XP acumulada
+  while (this.xp >= this.xpToNext) {
+    this.xp -= this.xpToNext
+    this.level += 1
+    this.xpToNext = Math.floor(this.xpToNext * 1.4)
+
+    // Screen shake
+    this.shakeStrength = 15
+    this.shakeTimer = 0.3
+
+    // Milestones
+    let milestone = ''
+    if (this.level === 5) {
+      milestone = '⚡ VIENE MINIBOSS! ⚡'
+      this.shakeStrength = 20
+      this._spawnMiniBoss()
+    } 
+    else if (this.level === 10) {
+      milestone = '💀 HA APARECIDO EL BOSS! 💀'
+      this.shakeStrength = 30
+      this._spawnBoss()
+    } 
+    else if (this.level % 5 === 0) {
+      milestone = `🎯 LEVEL ${this.level}! 🎯`
+      this.shakeStrength = 18
+    }
+
+    if (milestone) {
+      this.milestoneMessage = milestone
+      this.milestoneTimer = 2.0
+    }
+
+    // Punto de habilidad acumulable
+    this.availableSkillPoints += 1
+    console.log(`✅ Nivel ${this.level}. Puntos disponibles: ${this.availableSkillPoints}`)
+
+    // Abrir menú de mejoras (opcional)
+    this._openLevelUp()
+  }
+}
+
 
   _openLevelUp() {
     this.paused = true;
