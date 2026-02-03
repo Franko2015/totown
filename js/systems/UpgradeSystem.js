@@ -8,10 +8,10 @@ export default class UpgradeSystem {
     // Mejoras de disparo: Doble cañón (max 3), Velocidad de disparo (sin límite), Triple cañón (desbloqueable)
     this.upgradeStats = {
       speed: { level: 0, max: 5, perLevel: 40 },
-      damage: { level: 0, max: null, perLevel: 8 }, // null = sin límite
+      damage: { level: 0, max: null, perLevel: 15 }, // null = sin límite
       defense: { level: 0, max: null, perLevel: 20 }, // null = sin límite
       dualShot: { level: 0, max: 3, perLevel: 1 }, // Doble cañón - nivel 1-3 (siempre 2 balas, varía el spread)
-      fireRate: { level: 0, max: null, perLevel: 0.02 }, // Velocidad de disparo, sin límite
+      fireRate: { level: 0, max: null, perLevel: 0.1 }, // Velocidad de disparo, sin límite
       tripleShot: { level: 0, max: 1, perLevel: 1 } // Triple cañón - solo 1 nivel (3 balas), requiere dualShot >= 3
     }
     // After level 10, these upgrades are locked

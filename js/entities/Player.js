@@ -79,8 +79,8 @@ export default class Player extends Entity{
       } else {
         // Doble Cañón activo: siempre 2 balas + spread variable según nivel
         const ang = Math.atan2(diry,dirx)
-        let spread = 0.20  // Nivel 1: spread mínimo
-        if (this.dualShotLevel === 2) spread = 0.12  // Nivel 2: spread mediano
+        let spread = 0.15  // Nivel 1: spread mínimo
+        if (this.dualShotLevel === 2) spread = 0.10  // Nivel 2: spread mediano
         if (this.dualShotLevel === 3) spread = 0.05  // Nivel 3: spread grande
         
         // Primera bala (derecha del ángulo)

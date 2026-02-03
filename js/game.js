@@ -671,7 +671,7 @@ _spawnBoss(){
   const px = this.player.x + this.player.w / 2
   const py = this.player.y + this.player.h / 2
   const angle = Math.random() * Math.PI * 2
-  const distance = 400
+  const distance = 500
   const x = px + Math.cos(angle) * distance
   const y = py + Math.sin(angle) * distance
   this.boss = new Boss(this, x, y)
@@ -682,10 +682,10 @@ _spawnMiniBoss(){
   const px = this.player.x + this.player.w / 2
   const py = this.player.y + this.player.h / 2
   const angle = Math.random() * Math.PI * 2
-  const distance = 350
+  const distance = 500
   const x = px + Math.cos(angle) * distance
   const y = py + Math.sin(angle) * distance
-  this.miniBoss = new MiniBoss(this, x, y)
+  this.boss = new Boss(this, x, y)
 }
 
 _spawnRandomPickup(x, y){
