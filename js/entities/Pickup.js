@@ -90,7 +90,7 @@ export default class Pickup extends Entity {
         } catch (e) {}
       })
       // Add 100 XP from bomb and kills
-      try{ this.game.addXp(100) }catch(e){}
+      try{ this.game.addXp(200) }catch(e){}
       try{ this.game.kills += killCount }catch(e){}
       // Clear all enemies
       this.game.enemies = []

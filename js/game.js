@@ -685,7 +685,7 @@ _spawnMiniBoss(){
   const distance = 500
   const x = px + Math.cos(angle) * distance
   const y = py + Math.sin(angle) * distance
-  this.boss = new Boss(this, x, y)
+  this.miniBoss = new MiniBoss(this, x, y)
 }
 
 _spawnRandomPickup(x, y){
