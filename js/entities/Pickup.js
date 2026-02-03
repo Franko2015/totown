@@ -65,9 +65,9 @@ export default class Pickup extends Entity {
     }catch(e){}
 
     if (this.type === 'xp2x') {
-      // X2 XP for 8 seconds
+      // X2 XP for 15 seconds
       player.xp2xActive = true
-      player.xp2xTimer = 8
+      player.xp2xTimer = 15
       try{ if(this.game.audio && this.game.audio.playPickup) this.game.audio.playPickup() }catch(e){}
     } else if (this.type === 'heal') {
       // Heal 10% of current max HP
@@ -89,8 +89,8 @@ export default class Pickup extends Entity {
           )
         } catch (e) {}
       })
-      // Add XP and kills
-      try{ this.game.addXp(killCount * 5) }catch(e){}
+      // Add 100 XP from bomb and kills
+      try{ this.game.addXp(100) }catch(e){}
       try{ this.game.kills += killCount }catch(e){}
       // Clear all enemies
       this.game.enemies = []

@@ -10,17 +10,17 @@ export default class Enemy extends Entity{
       this.speed = 200
       this.maxHp = Math.ceil(30 * levelMultiplier)
       this.hp = this.maxHp
-      this.contactDamage = 10
+      this.contactDamage = 20
     } else if(type==='tank'){
       this.speed = 90
       this.maxHp = Math.ceil(180 * levelMultiplier)
       this.hp = this.maxHp
-      this.contactDamage = 30
+      this.contactDamage = 40
     } else {
       this.speed = 120
       this.maxHp = Math.ceil(60 * levelMultiplier)
       this.hp = this.maxHp
-      this.contactDamage = 15
+      this.contactDamage = 35
     }
     this.alive = true
     // Tank shooting

@@ -8,7 +8,7 @@ export default class Player extends Entity{
     this.hp = this.maxHp
     this.invulnerable = false
     this._invTimer = 0
-    this.shootCooldown = 0.18
+    this.shootCooldown = 0.4
     this._shootTimer = 0
     this.damage = 25
     this.defense = 0
@@ -17,8 +17,6 @@ export default class Player extends Entity{
     // Bonifications
     this.xp2xActive = false
     this.xp2xTimer = 0
-    // Skill points system (after level 10)
-    this.skillPoints = 0
   }
 
   update(dt){
@@ -136,7 +134,7 @@ export default class Player extends Entity{
     ctx.save()
     ctx.translate(cx, cy)
     ctx.rotate(ang)
-    ctx.fillStyle = '#223'
+    ctx.fillStyle = 'rgb(31, 4, 4)'
     ctx.fillRect(10, -4, 18, 8)
     ctx.restore()
 

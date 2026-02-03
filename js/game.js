@@ -52,6 +52,9 @@ export default class Game {
     this.xpToNext = 100
     this.boss = null
     this.miniBoss = null
+    
+    // Sistema de puntos de habilidad: bolsa acumulable
+    this.availableSkillPoints = 0  // Puntos no gastados disponibles
 
     // Screen shake effect
     this.shakeStrength = 0
@@ -351,10 +354,10 @@ export default class Game {
       // Milestone messages
       let milestone = ''
       if (this.level === 5) {
-        milestone = '⚡ MINIBOSS INCOMING! ⚡'
+        milestone = '⚡ VIENE MINIBOSS! ⚡'
         this.shakeStrength = 20
       } else if (this.level === 10) {
-        milestone = '💀 BOSS APPEARS! 💀'
+        milestone = '💀 HA APARECIDO EL BOSS! 💀'
         this.shakeStrength = 30
         this._spawnBoss()
       } else if (this.level % 5 === 0) {
@@ -367,15 +370,12 @@ export default class Game {
         this.milestoneTimer = 2.0
       }
       
-      // Sistema de puntos de habilidad: antes de nivel 11 es automático, después es manual
-      if (this.level <= 10) {
-        this._openLevelUp(); // Antes del nivel 11: elegir mejora automáticamente
-      } else {
-        // Después del nivel 10: agregar puntos de habilidad y abrir el diálogo
-        this.player.skillPoints += 1
-        console.log(`✅ Ganaste 1 punto de habilidad. Total: ${this.player.skillPoints}`)
-        this._openLevelUp(); // Abre el diálogo de habilidades
-      }
+      // NUEVO SISTEMA: Cada nivel suma 1 punto a la bolsa
+      this.availableSkillPoints += 1
+      console.log(`✅ Ganaste 1 punto de habilidad. Total disponible: ${this.availableSkillPoints}`)
+      
+      // Abrir pantalla de mejoras para que el jugador pueda gastar o no
+      this._openLevelUp()
     }
   }
 
@@ -383,182 +383,183 @@ export default class Game {
     this.paused = true;
     const el = document.getElementById('levelUp');
     if (!el) return
-    // show overlay and pause audio
-    el.classList.add('show'); el.classList.remove('hide');
+    
+    // Mostrar el diálogo
+    el.classList.add('show'); 
+    el.classList.remove('hide');
     try { if (this.audio) { this.audio.pauseBackground(); if(this.audio.playLevelUp) this.audio.playLevelUp() } } catch (e) { };
 
+    // Actualizar título con puntos disponibles
     const title = el.querySelector('.lvl-title');
     if (title) {
-      if (this.level > 10) {
-        // Nivel 11+: mostrar puntos de habilidad
-        title.textContent = `Nivel ${this.level} - Puntos de Habilidad: ${this.player.skillPoints}`;
-      } else {
-        // Nivel 1-10: elegir mejora normal
-        const lockedMsg = this.level > 10 ? ' (Mejoras Bloqueadas)' : '';
-        title.textContent = `Nivel ${this.level} - Elige una mejora${lockedMsg}`;
-      }
+      title.textContent = `Nivel ${this.level} - Puntos de Habilidad Disponibles: ${this.availableSkillPoints}`;
     }
 
-    const opts = el.querySelectorAll('button[data-upgrade]');
-    const handler = (e) => {
-      const up = e.currentTarget.getAttribute('data-upgrade');
-      const applied = this.applyUpgrade(up);
-      if (applied) {
-        // Si es nivel 11+, no cierra el diálogo automáticamente
-        if (this.level <= 10) {
-          el.classList.add('hide'); el.classList.remove('show');
-          this.paused = false;
-          try { if (this.audio) this.audio.resumeBackground() } catch (e) { };
-        } else {
-          // Nivel 11+: actualizar título y botones para mostrar puntos restantes
-          if (title) {
-            title.textContent = `Nivel ${this.level} - Puntos de Habilidad: ${this.player.skillPoints}`;
-          }
-          // Re-actualizar estados de botones después de aplicar mejora
-          this._updateUpgradeButtons(opts);
-        }
-      } else {
-        // Upgrade bloqueado o no hay puntos
-        if (this.level <= 10) {
-          alert('Esta mejora no está disponible');
+    // Configurar botones de mejora
+    const mainBtns = el.querySelectorAll('button.upgrade-btn-main');
+    const minusBtns = el.querySelectorAll('button.upgrade-btn-minus');
+    const levelSpans = el.querySelectorAll('span.upgrade-level');
+    
+    // Handler para mejorar una habilidad
+    const upgradeHandler = (e) => {
+      const upType = e.currentTarget.getAttribute('data-upgrade');
+      const applied = this.applyUpgrade(upType);
+      if (applied && title) {
+        // Actualizar título después de gastar un punto
+        title.textContent = `Nivel ${this.level} - Puntos de Habilidad Disponibles: ${this.availableSkillPoints}`;
+        // Re-actualizar estados de todos los botones
+        this._updateUpgradeButtonStates(mainBtns, minusBtns, levelSpans);
+        
+        // Si no hay puntos disponibles, cerrar automáticamente el diálogo
+        if (this.availableSkillPoints <= 0) {
+          setTimeout(() => {
+            el.classList.add('hide'); 
+            el.classList.remove('show');
+            this.paused = false;
+            try { if (this.audio) this.audio.resumeBackground() } catch (e) { }
+          }, 200);
         }
       }
     }
     
+    // Configurar cada botón de mejora
+    mainBtns.forEach((btn, idx) => {
+      const upType = btn.getAttribute('data-upgrade');
+      btn.removeEventListener('click', upgradeHandler);
+      btn.addEventListener('click', upgradeHandler);
+    });
+    
+    // Configurar botones de revertir
+    minusBtns.forEach((btn, idx) => {
+      const mainBtn = mainBtns[idx];
+      const upType = mainBtn.getAttribute('data-upgrade');
+      
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const removed = this.removeUpgrade(upType);
+        if (removed && title) {
+          // Actualizar título después de recuperar un punto
+          title.textContent = `Nivel ${this.level} - Puntos de Habilidad Disponibles: ${this.availableSkillPoints}`;
+          // Re-actualizar estados de todos los botones
+          this._updateUpgradeButtonStates(mainBtns, minusBtns, levelSpans);
+        }
+      };
+    });
+    
+    // Actualizar estados iniciales de botones
+    this._updateUpgradeButtonStates(mainBtns, minusBtns, levelSpans);
+    
+    // Botón de cierre (solo visible cuando no hay puntos)
+    const closeBtn = document.getElementById('closeUpgradeBtn');
+    if (closeBtn) {
+      if (this.availableSkillPoints <= 0) {
+        closeBtn.classList.remove('hide');
+      } else {
+        closeBtn.classList.add('hide');
+      }
+      closeBtn.onclick = () => {
+        el.classList.add('hide'); 
+        el.classList.remove('show');
+        this.paused = false;
+        try { if (this.audio) this.audio.resumeBackground() } catch (e) { }
+      }
+    }
+    
+    if (mainBtns[0]) mainBtns[0].focus();
+  }
 
-    // Update button states
-    opts.forEach(b => {
-      const upType = b.getAttribute('data-upgrade');
+  _updateUpgradeButtonStates(mainBtns, minusBtns, levelSpans) {
+    mainBtns.forEach((btn, idx) => {
+      const upType = btn.getAttribute('data-upgrade');
       const canApply = this.upgradeSystem.canApplyUpgrade(upType);
       const level = this.upgradeSystem.getUpgradeLevel(upType);
       const max = this.upgradeSystem.upgradeStats[upType].max;
       const maxText = max === null ? '∞' : max;
       
-      // En nivel 11+, mostrar si hay puntos disponibles
-      let buttonEnabled = canApply;
-      if (this.level > 10) {
-        buttonEnabled = canApply && this.player.skillPoints > 0;
+      // Actualizar span del nivel
+      if (levelSpans[idx]) {
+        levelSpans[idx].textContent = `${level}/${maxText}`;
       }
       
-      b.disabled = !buttonEnabled;
-      const label = b.textContent.split(':')[0];
-      b.textContent = `${label}: ${level}/${maxText}`;
+      // Botón está habilitado si: puede aplicarse AND hay puntos disponibles
+      const buttonEnabled = canApply && this.availableSkillPoints > 0;
+      
+      btn.disabled = !buttonEnabled;
       
       if (!buttonEnabled) {
-        b.style.opacity = '0.5'
-        b.style.cursor = 'not-allowed'
-        // Add tooltip for why it's disabled
+        btn.style.opacity = '0.5';
+        btn.style.cursor = 'not-allowed';
+        
+        // Mostrar razón por la que está deshabilitado
         if (upType === 'tripleShot' && this.upgradeSystem.upgradeStats['dualShot'].level < 3) {
-          const dualLevel = this.upgradeSystem.upgradeStats['dualShot'].level
-          b.title = `🔒 Bloqueado - Requiere Doble Cañón lvl 3 (Actual: ${dualLevel}/3)`
-          b.style.backgroundColor = 'rgba(150, 50, 50, 0.3)'
-        } else if (level >= max && max !== null) {
-          b.title = 'Ya está al máximo nivel'
-        } else if (this.level > 10 && this.player.skillPoints <= 0) {
-          b.title = 'Sin puntos de habilidad disponibles'
-        } else if (this.level > 10) {
-          b.title = 'Mejoras bloqueadas después del nivel 10'
+          btn.title = `🔒 Requiere Doble Cañón Nivel 3`;
+        } else if (max !== null && level >= max) {
+          btn.title = 'Ya está al máximo nivel';
+        } else if (this.availableSkillPoints <= 0) {
+          btn.title = 'Sin puntos de habilidad disponibles';
         }
       } else {
-        b.style.opacity = '1'
-        b.style.cursor = 'pointer'
-        b.style.backgroundColor = ''
-        b.title = ''
+        btn.style.opacity = '1';
+        btn.style.cursor = 'pointer';
+        btn.title = '';
       }
+    });
+    
+    // Actualizar botones de restar
+    minusBtns.forEach((btn, idx) => {
+      const upType = mainBtns[idx].getAttribute('data-upgrade');
+      const level = this.upgradeSystem.getUpgradeLevel(upType);
       
-      const oldHandler = b.onclick
-      b.removeEventListener('click', handler)
-      b.addEventListener('click', handler)
-    })
-    
-    // Botón de cerrar para nivel 11+
-    const closeBtn = document.getElementById('closeUpgradeBtn')
-    if (closeBtn) {
-      if (this.level > 10) {
-        closeBtn.classList.remove('hide')
+      // Se puede restar si hay nivel en la mejora
+      btn.disabled = (level <= 0);
+      
+      if (level > 0) {
+        btn.style.opacity = '1';
+        btn.title = 'Restar 1 punto de habilidad';
       } else {
-        closeBtn.classList.add('hide')
+        btn.style.opacity = '0.5';
+        btn.title = 'Esta mejora no tiene niveles';
       }
-      closeBtn.onclick = () => {
-        el.classList.add('hide'); el.classList.remove('show')
-        this.paused = false
-        try { if (this.audio) this.audio.resumeBackground() } catch (e) { }
-      }
-    }
-    
-    if (opts[0]) opts[0].focus();
+    });
   }
 
 
 applyUpgrade(up){
   if (!this.player) return false;
   
-  // Sistema antes del nivel 11: consume automáticamente 1 mejora
-  if (this.level <= 10) {
-    return this.upgradeSystem.applyUpgrade(up);
-  }
-  
-  // Sistema desde nivel 11: consume 1 punto de habilidad
-  if (this.player.skillPoints <= 0) {
-    alert('No tienes puntos de habilidad disponibles');
+  // Verificar que hay puntos disponibles
+  if (this.availableSkillPoints <= 0) {
+    console.warn('❌ No hay puntos de habilidad disponibles');
     return false;
   }
   
+  // Intentar aplicar la mejora
   const applied = this.upgradeSystem.applyUpgrade(up);
+  
   if (applied) {
-    this.player.skillPoints -= 1;
-    console.log(`✅ Mejora aplicada. Puntos restantes: ${this.player.skillPoints}`);
+    // Gastar 1 punto de la bolsa
+    this.availableSkillPoints -= 1;
+    console.log(`✅ Mejora "${up}" aplicada. Puntos restantes: ${this.availableSkillPoints}`);
+    return true;
   }
-  return applied;
+  
+  return false;
 }
 
-_updateUpgradeButtons(opts) {
-  opts.forEach(btn => {
-    const upgrade = btn.getAttribute('data-upgrade');
-    const u = this.upgradeSystem.upgrades[upgrade];
-    if (!u) return;
-    
-    let disabled = false;
-    let reason = '';
-    
-    // Si es Triple y Doble Cañón no está en nivel 3, deshabilitado
-    if (upgrade === 'tripleShotLevel' && this.player.dualShotLevel < 3) {
-      disabled = true;
-      reason = 'Requiere Doble Cañón Nivel 3';
-    }
-    // Si ya está al máximo
-    else if (u.level >= u.max) {
-      disabled = true;
-      reason = 'Al Máximo';
-    }
-    // Si no hay puntos de habilidad en nivel 11+
-    else if (this.level > 10 && this.player.skillPoints <= 0) {
-      disabled = true;
-      reason = 'Sin Puntos';
-    }
-    
-    if (disabled) {
-      btn.disabled = true;
-      btn.style.opacity = '0.5';
-      btn.title = reason;
-    } else {
-      btn.disabled = false;
-      btn.style.opacity = '1';
-      btn.title = '';
-    }
-    
-    // Actualizar etiqueta
-    const upgradeName = {
-      'speedLevel': 'Velocidad',
-      'damageLevel': 'Daño',
-      'defenseLevel': 'Defensa',
-      'dualShotLevel': 'Doble Cañón',
-      'fireRateLevel': 'Cadencia',
-      'tripleShotLevel': 'Triple Cañón'
-    }[upgrade] || upgrade;
-    
-    btn.textContent = `${upgradeName} ${u.level}/${u.max}`;
-  });
+removeUpgrade(up) {
+  if (!this.player) return false;
+  
+  // Intentar remover la mejora
+  const removed = this.upgradeSystem.removeUpgrade(up);
+  
+  if (removed) {
+    // Devolver 1 punto a la bolsa
+    this.availableSkillPoints += 1;
+    console.log(`⬅️ Mejora "${up}" revertida. Puntos disponibles: ${this.availableSkillPoints}`);
+    return true;
+  }
+  
+  return false;
 }
 
 render(){
@@ -882,6 +883,7 @@ _updateHUD(){
     this.xp = 0
     this.level = 1
     this.xpToNext = 100
+    this.availableSkillPoints = 0  // Resetear puntos de habilidad
 
     // ensure camera fits and follows player
     try{ this.camera.viewW = this.width; this.camera.viewH = this.height }catch(e){}

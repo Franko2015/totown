@@ -6,7 +6,7 @@ export default class MiniBoss extends Entity {
     this.speed = 280 // Much faster than normal enemies
     // MiniBoss HP increases by 5% per level
     const levelMultiplier = Math.pow(1.05, Math.max(0, game.level - 5))
-    this.maxHp = Math.ceil(150 * levelMultiplier)
+    this.maxHp = Math.ceil(800 * levelMultiplier)
     this.hp = this.maxHp
     this.contactDamage = 20
     this.alive = true

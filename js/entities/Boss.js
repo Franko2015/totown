@@ -5,8 +5,8 @@ export default class Boss extends Entity {
     super(game, x, y, 64, 64)
     this.speed = 100
     // Boss HP increases by 5% per level
-    const levelMultiplier = Math.pow(1.05, Math.max(0, game.level - 10))
-    this.maxHp = Math.ceil(500 * levelMultiplier)
+    const levelMultiplier = Math.pow(1.5, Math.max(0, game.level - 10))
+    this.maxHp = Math.ceil(3000 * levelMultiplier)
     this.hp = this.maxHp
     this.contactDamage = 50
     this.alive = true

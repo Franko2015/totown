@@ -51,7 +51,7 @@ export default class UpgradeSystem {
 
     // Lock upgrades at level 10 first time
     if (this.game.level === 10) {
-      this.lockedAfterLevel10 = true
+      this.lockedAfterLevel10 = false
     }
 
     // Apply the actual upgrade
@@ -84,6 +84,43 @@ export default class UpgradeSystem {
 
   getUpgradeLevel(upgradeType) {
     return this.upgradeStats[upgradeType]?.level || 0
+  }
+
+  removeUpgrade(upgradeType) {
+    if (this.game.level <= 10) return false
+    
+    const player = this.game.player
+    if (!player) return false
+
+    const stats = this.upgradeStats[upgradeType]
+    if (!stats || stats.level <= 0) return false
+    
+    // Revert the upgrade
+    if (upgradeType === 'speed') {
+      player.speed = Math.max(320, player.speed - stats.perLevel)
+    } else if (upgradeType === 'damage') {
+      player.damage = Math.max(25, (player.damage || 25) - stats.perLevel)
+    } else if (upgradeType === 'defense') {
+      const maxHpLoss = stats.perLevel
+      const newMaxHp = Math.max(100, player.maxHp - maxHpLoss)
+      const hpLoss = player.maxHp - newMaxHp
+      player.maxHp = newMaxHp
+      player.hp = Math.max(1, player.hp - hpLoss)
+    } else if (upgradeType === 'dualShot') {
+      // Si quito Doble Cañón también quito Triple si estaba activo
+      if (player.dualShotLevel === 3 && player.tripleShotLevel > 0) {
+        player.tripleShotLevel = 0
+        this.upgradeStats['tripleShot'].level = 0
+      }
+      player.dualShotLevel = Math.max(0, player.dualShotLevel - 1)
+    } else if (upgradeType === 'fireRate') {
+      player.shootCooldown = Math.min(1.0, player.shootCooldown + stats.perLevel)
+    } else if (upgradeType === 'tripleShot') {
+      player.tripleShotLevel = Math.max(0, player.tripleShotLevel - 1)
+    }
+    
+    stats.level -= 1
+    return true
   }
 
   reset() {

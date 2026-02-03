@@ -121,3 +121,73 @@ input[type="checkbox"]:checked::after{ transform:translateX(20px); background:#f
 
 /* make labels inside start-audio-settings text color slightly brighter */
 .start-audio-settings label{ color:#f4f7f9 }
+/* Upgrade system - skill points distribution (level 11+) */
+.upgrade-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(0,0,0,0.2);
+  padding: 8px;
+  border-radius: 8px;
+  justify-content: space-between;
+  min-width: 200px;
+}
+
+.upgrade-btn-minus {
+  background: rgba(255, 100, 100, 0.6);
+  border: none;
+  color: #fff;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 18px;
+  font-weight: bold;
+  display: block;
+  transition: background 0.2s, opacity 0.2s;
+}
+
+.upgrade-btn-minus:hover:not(:disabled) {
+  background: rgba(255, 80, 80, 0.9);
+}
+
+.upgrade-btn-minus:disabled {
+  opacity: 0.2;
+  cursor: not-allowed;
+}
+
+.upgrade-btn-main {
+  flex: 1;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: linear-gradient(180deg,#ff7b7b,#ff4a4a);
+  border: none;
+  color: #fff;
+  cursor: pointer;
+  font-weight: 600;
+  transition: opacity 0.2s;
+}
+
+.upgrade-btn-main:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.upgrade-level {
+  display: block;
+  min-width: 30px;
+  text-align: right;
+  font-weight: 600;
+  color: #fff;
+}
+
+/* Mostrar siempre el formato mejorado en todos los niveles */
+#levelUp .lvl-opts {
+  flex-direction: column;
+  gap: 6px;
+  align-items: stretch;
+}
+
+#levelUp .upgrade-item {
+  min-width: auto;
+}

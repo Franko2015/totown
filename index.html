@@ -52,12 +52,36 @@
       <div id="levelUp" class="overlay hide">
         <h2 class="lvl-title">Nivel 1 - Elige una mejora</h2>
         <div class="lvl-opts">
-          <button data-upgrade="speed">Velocidad</button>
-          <button data-upgrade="damage">Daño</button>
-          <button data-upgrade="defense">Defensa</button>
-          <button data-upgrade="dualShot">Doble Cañón</button>
-          <button data-upgrade="fireRate">Velocidad de Disparo</button>
-          <button data-upgrade="tripleShot">Triple Cañón</button>
+          <div class="upgrade-item">
+            <button class="upgrade-btn-minus" data-upgrade="speed" title="Restar punto">−</button>
+            <button class="upgrade-btn-main" data-upgrade="speed">Velocidad</button>
+            <span class="upgrade-level"></span>
+          </div>
+          <div class="upgrade-item">
+            <button class="upgrade-btn-minus" data-upgrade="damage" title="Restar punto">−</button>
+            <button class="upgrade-btn-main" data-upgrade="damage">Daño</button>
+            <span class="upgrade-level"></span>
+          </div>
+          <div class="upgrade-item">
+            <button class="upgrade-btn-minus" data-upgrade="defense" title="Restar punto">−</button>
+            <button class="upgrade-btn-main" data-upgrade="defense">Defensa</button>
+            <span class="upgrade-level"></span>
+          </div>
+          <div class="upgrade-item">
+            <button class="upgrade-btn-minus" data-upgrade="dualShot" title="Restar punto">−</button>
+            <button class="upgrade-btn-main" data-upgrade="dualShot">Doble Cañón</button>
+            <span class="upgrade-level"></span>
+          </div>
+          <div class="upgrade-item">
+            <button class="upgrade-btn-minus" data-upgrade="fireRate" title="Restar punto">−</button>
+            <button class="upgrade-btn-main" data-upgrade="fireRate">Velocidad de Disparo</button>
+            <span class="upgrade-level"></span>
+          </div>
+          <div class="upgrade-item">
+            <button class="upgrade-btn-minus" data-upgrade="tripleShot" title="Restar punto">−</button>
+            <button class="upgrade-btn-main" data-upgrade="tripleShot">Triple Cañón</button>
+            <span class="upgrade-level"></span>
+          </div>
         </div>
         <button id="closeUpgradeBtn" class="close-btn hide">Cerrar</button>
       </div>
