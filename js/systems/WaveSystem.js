@@ -13,7 +13,10 @@ export default class WaveSystem{
 
   update(dt){
     this.timeSinceLast += dt
-    if(this.game.enemies.length === 0 && this.timeSinceLast >= this.nextWaveDelay){
+    const noEnemies = this.game.enemies.length === 0
+    const noBoss = !this.game.boss
+    const noMiniBoss = !this.game.miniBoss
+    if(noEnemies && noBoss && noMiniBoss && this.timeSinceLast >= this.nextWaveDelay){
       this.startNextWave()
     }
   }
@@ -22,6 +25,14 @@ export default class WaveSystem{
     this.wave += 1
     this.game.wave = this.wave
     this.timeSinceLast = 0
+    
+    // Spawn boss cada 10 rondas (una vez por oleada)
+    const isBossWave = (this.wave % 10 === 0)
+    if (isBossWave) {
+      this.game._spawnBoss()
+      return
+    }
+    
     const count = Math.min(3 + Math.floor(this.wave * 1.5), 40)
     // spawn mix
     for(let i=0;i<count;i++){
@@ -29,8 +40,8 @@ export default class WaveSystem{
       this.game.spawnSystem.queueSpawn(t)
     }
     
-    // Spawn miniboss at level 5 and onwards (excluding level 10 which has the boss)
-    if (this.game.level >= 5 && this.game.level !== 10 && !this.game.miniBoss) {
+    // Spawn miniboss desde nivel 5 en adelante: 1 por oleada (excepto oleadas de boss)
+    if (this.game.level >= 5 && !this.game.miniBoss) {
       this.game._spawnMiniBoss()
     }
   }

@@ -47,14 +47,19 @@ export default class Game {
     this.best = parseInt(localStorage.getItem('bestScore') || '0', 10)
     this.isRunning = false
     this.paused = false
+    this.time = 0
     this.xp = 0
     this.level = 1
     this.xpToNext = 100
     this.boss = null
     this.miniBoss = null
+    this.bossSpawnCount = 0
     
     // Sistema de puntos de habilidad: bolsa acumulable
     this.availableSkillPoints = 0  // Puntos no gastados disponibles
+
+    // Sistema de guardado
+    this.saveData = this.loadSaveData()
 
     // Screen shake effect
     this.shakeStrength = 0
@@ -118,10 +123,12 @@ export default class Game {
     if (this.input.wasPressed('f')) this.toggleFullscreen()
 
     if (this.paused) {
-      this._updateHUD()
+      this.updateHUD()
       this.input.clearPressed()
       return
     }
+
+    this.time += dt
     
     // Update screen shake
     if (this.shakeTimer > 0) {
@@ -310,7 +317,7 @@ export default class Game {
     this.camera.follow(this.player)
 
     // update HUD
-    this._updateHUD()
+    this.updateHUD()
 
     // clear per-frame pressed keys
     this.input.clearPressed()
@@ -359,12 +366,10 @@ export default class Game {
     if (this.level === 5) {
       milestone = '⚡ VIENE MINIBOSS! ⚡'
       this.shakeStrength = 20
-      this._spawnMiniBoss()
     } 
     else if (this.level === 10) {
       milestone = '💀 HA APARECIDO EL BOSS! 💀'
       this.shakeStrength = 30
-      this._spawnBoss()
     } 
     else if (this.level % 5 === 0) {
       milestone = `🎯 LEVEL ${this.level}! 🎯`
@@ -402,6 +407,11 @@ export default class Game {
       title.textContent = `Nivel ${this.level} - Puntos de Habilidad Disponibles: ${this.availableSkillPoints}`;
     }
 
+    const pointsEl = document.getElementById('skillPointsLevelUp')
+    if (pointsEl) {
+      pointsEl.textContent = `${this.availableSkillPoints}`
+    }
+
     // Configurar botones de mejora
     const mainBtns = el.querySelectorAll('button.upgrade-btn-main');
     const minusBtns = el.querySelectorAll('button.upgrade-btn-minus');
@@ -414,6 +424,11 @@ export default class Game {
       if (applied && title) {
         // Actualizar título después de gastar un punto
         title.textContent = `Nivel ${this.level} - Puntos de Habilidad Disponibles: ${this.availableSkillPoints}`;
+
+        if (pointsEl) {
+          pointsEl.textContent = `${this.availableSkillPoints}`
+        }
+
         // Re-actualizar estados de todos los botones
         this._updateUpgradeButtonStates(mainBtns, minusBtns, levelSpans);
         
@@ -447,6 +462,11 @@ export default class Game {
         if (removed && title) {
           // Actualizar título después de recuperar un punto
           title.textContent = `Nivel ${this.level} - Puntos de Habilidad Disponibles: ${this.availableSkillPoints}`;
+
+          if (pointsEl) {
+            pointsEl.textContent = `${this.availableSkillPoints}`
+          }
+
           // Re-actualizar estados de todos los botones
           this._updateUpgradeButtonStates(mainBtns, minusBtns, levelSpans);
         }
@@ -547,6 +567,10 @@ applyUpgrade(up){
     // Gastar 1 punto de la bolsa
     this.availableSkillPoints -= 1;
     console.log(`✅ Mejora "${up}" aplicada. Puntos restantes: ${this.availableSkillPoints}`);
+    
+    // Guardar automáticamente la partida
+    this.saveGame();
+    
     return true;
   }
   
@@ -563,6 +587,10 @@ removeUpgrade(up) {
     // Devolver 1 punto a la bolsa
     this.availableSkillPoints += 1;
     console.log(`⬅️ Mejora "${up}" revertida. Puntos disponibles: ${this.availableSkillPoints}`);
+    
+    // Guardar automáticamente la partida
+    this.saveGame();
+    
     return true;
   }
   
@@ -674,7 +702,8 @@ _spawnBoss(){
   const distance = 500
   const x = px + Math.cos(angle) * distance
   const y = py + Math.sin(angle) * distance
-  this.boss = new Boss(this, x, y)
+  this.bossSpawnCount += 1
+  this.boss = new Boss(this, x, y, { appearance: this.bossSpawnCount })
 }
 
 _spawnMiniBoss(){
@@ -882,15 +911,21 @@ _updateHUD(){
     this.player = new Player(this, px, py)
     this.entities.push(this.player)
 
-    // basic counters/stats
-    this.kills = 0
-    this.wave = 0
-    this.isRunning = false
-    this.paused = false
-    this.xp = 0
-    this.level = 1
-    this.xpToNext = 100
-    this.availableSkillPoints = 0  // Resetear puntos de habilidad
+    // Si hay datos guardados, los aplicamos. Si no, usamos valores por defecto
+    if (this.saveData) {
+      this.applySaveData()
+    } else {
+      // basic counters/stats (valores por defecto)
+      this.kills = 0
+      this.wave = 0
+      this.isRunning = false
+      this.paused = false
+      this.xp = 0
+      this.level = 1
+      this.xpToNext = 100
+      this.availableSkillPoints = 0
+      this.bossSpawnCount = 0
+    }
 
     // ensure camera fits and follows player
     try{ this.camera.viewW = this.width; this.camera.viewH = this.height }catch(e){}
@@ -920,5 +955,180 @@ _updateHUD(){
     this.width = w
     this.height = h
     if(this.camera){ this.camera.viewW = w; this.camera.viewH = h }
+  }
+
+  // Sistema de guardado/carga
+  loadSaveData() {
+    try {
+      const saved = localStorage.getItem('shooterGameSave')
+      if (!saved) return null
+      
+      const data = JSON.parse(saved)
+      // Validar que los datos sean válidos
+      if (data && typeof data.level === 'number' && data.level >= 1) {
+        console.log('📂 Partida cargada:', data)
+        return data
+      }
+    } catch (e) {
+      console.warn('Error al cargar partida:', e)
+    }
+    return null
+  }
+
+  saveGame() {
+    if (!this.player) return
+    
+    try {
+      const saveData = {
+        level: this.level,
+        xp: this.xp,
+        xpToNext: this.xpToNext,
+        wave: this.wave,
+        kills: this.kills,
+        availableSkillPoints: this.availableSkillPoints,
+        bossSpawnCount: this.bossSpawnCount,
+        upgrades: {},
+        playerStats: {
+          speed: this.player.speed,
+          damage: this.player.damage,
+          maxHp: this.player.maxHp,
+          hp: this.player.hp,
+          shootCooldown: this.player.shootCooldown,
+          dualShotLevel: this.player.dualShotLevel || 0,
+          tripleShotLevel: this.player.tripleShotLevel || 0
+        },
+        timestamp: Date.now()
+      }
+      
+      // Guardar niveles de mejoras
+      Object.keys(this.upgradeSystem.upgradeStats).forEach(key => {
+        saveData.upgrades[key] = this.upgradeSystem.upgradeStats[key].level
+      })
+      
+      localStorage.setItem('shooterGameSave', JSON.stringify(saveData))
+      console.log('💾 Partida guardada:', saveData)
+      
+      // Mostrar indicador visual de guardado
+      this.showSaveIndicator()
+    } catch (e) {
+      console.warn('Error al guardar partida:', e)
+    }
+  }
+
+  updateHUD() {
+    // Actualizar elementos del HUD principal
+    const waveEl = document.getElementById('wave')
+    const scoreEl = document.getElementById('score')
+    const levelEl = document.getElementById('level')
+    const xpEl = document.getElementById('xp')
+    const xpToNextEl = document.getElementById('xpToNext')
+    const killsEl = document.getElementById('kills')
+    const skillPointsEl = document.getElementById('skillPoints')
+    const healthBarEl = document.getElementById('healthBar')
+    const healthTextEl = document.getElementById('healthText')
+    
+    if (waveEl) waveEl.innerHTML = this.wave
+    if (scoreEl) scoreEl.innerHTML = this.kills * 10
+    if (levelEl) levelEl.innerHTML = this.level
+    if (xpEl) xpEl.innerHTML = this.xp
+    if (xpToNextEl) xpToNextEl.innerHTML = this.xpToNext
+    if (killsEl) killsEl.innerHTML = this.kills
+    if (skillPointsEl) skillPointsEl.innerHTML = this.availableSkillPoints
+
+    // XP bar visual (CSS variable)
+    try {
+      const xpItem = xpEl ? xpEl.closest('.hud-item') : null
+      if (xpItem) {
+        const pct = this.xpToNext > 0 ? (this.xp / this.xpToNext) : 0
+        xpItem.style.setProperty('--pct', `${Math.max(0, Math.min(1, pct)) * 100}%`)
+      }
+    } catch (e) {}
+    
+    // Actualizar barra de vida
+    if (this.player && healthBarEl && healthTextEl) {
+      const healthPercent = (this.player.hp / this.player.maxHp) * 100
+      healthBarEl.style.width = `${healthPercent}%`
+      healthTextEl.innerHTML = `${Math.floor(this.player.hp)}/${Math.floor(this.player.maxHp)}`
+      
+      // Cambiar color de la barra de vida según la salud
+      if (healthPercent > 60) {
+        healthBarEl.style.background = 'linear-gradient(90deg, #44ff44, #66ff66)'
+      } else if (healthPercent > 30) {
+        healthBarEl.style.background = 'linear-gradient(90deg, #ffaa44, #ffcc66)'
+      } else {
+        healthBarEl.style.background = 'linear-gradient(90deg, #ff4444, #ff6666)'
+      }
+    }
+    
+    // Actualizar controles superiores si existen
+    const topWaveEl = document.querySelector('#topControls #wave .tc-text')
+    const topScoreEl = document.querySelector('#topControls #score .tc-text')
+    const topLevelEl = document.querySelector('#topControls #level .tc-text')
+    const topXpEl = document.querySelector('#topControls #xp .tc-text')
+    
+    if (topWaveEl) topWaveEl.innerHTML = `Oleada: ${this.wave}`
+    if (topScoreEl) topScoreEl.innerHTML = `Puntos: ${this.kills * 10}`
+    if (topLevelEl) topLevelEl.innerHTML = `Nivel: ${this.level}`
+    if (topXpEl) topXpEl.innerHTML = `XP: ${this.xp}/${this.xpToNext}`
+  }
+
+  showSaveIndicator() {
+    const indicator = document.getElementById('saveIndicator')
+    if (indicator) {
+      indicator.classList.add('show')
+      setTimeout(() => {
+        indicator.classList.remove('show')
+      }, 2000)
+    }
+  }
+
+  applySaveData() {
+    if (!this.saveData) return
+    
+    try {
+      // Restaurar nivel y XP
+      this.level = this.saveData.level
+      this.xp = this.saveData.xp
+      this.xpToNext = this.saveData.xpToNext
+      this.wave = this.saveData.wave
+      this.kills = this.saveData.kills
+      this.availableSkillPoints = this.saveData.availableSkillPoints
+      this.bossSpawnCount = this.saveData.bossSpawnCount ?? Math.floor((this.wave || 0) / 10)
+      
+      // Restaurar mejoras
+      if (this.saveData.upgrades) {
+        Object.keys(this.saveData.upgrades).forEach(key => {
+          if (this.upgradeSystem.upgradeStats[key]) {
+            this.upgradeSystem.upgradeStats[key].level = this.saveData.upgrades[key]
+          }
+        })
+      }
+      
+      // Restaurar estadísticas del jugador (después de crearlo)
+      if (this.player && this.saveData.playerStats) {
+        const stats = this.saveData.playerStats
+        this.player.speed = stats.speed
+        this.player.damage = stats.damage
+        this.player.maxHp = stats.maxHp
+        this.player.hp = stats.hp
+        this.player.shootCooldown = stats.shootCooldown
+        this.player.dualShotLevel = stats.dualShotLevel
+        this.player.tripleShotLevel = stats.tripleShotLevel
+      }
+      
+      console.log('✅ Datos de partida aplicados')
+    } catch (e) {
+      console.warn('Error al aplicar datos guardados:', e)
+    }
+  }
+
+  deleteSave() {
+    try {
+      localStorage.removeItem('shooterGameSave')
+      this.saveData = null
+      console.log('🗑️ Partida eliminada')
+    } catch (e) {
+      console.warn('Error al eliminar partida:', e)
+    }
   }
 }

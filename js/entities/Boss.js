@@ -1,18 +1,32 @@
 import Entity from '../engine/Entity.js'
 
 export default class Boss extends Entity {
-  constructor(game, x, y) {
+  constructor(game, x, y, opts = {}) {
     super(game, x, y, 64, 64)
-    this.speed = 100
-    // Boss HP increases by 5% per level
-    const levelMultiplier = Math.pow(1.5, Math.max(0, game.level - 10))
-    this.maxHp = Math.ceil(3000 * levelMultiplier)
+    this.appearance = Math.max(1, opts.appearance ?? 1)
+    const tier = this.appearance
+
+    this.speed = 100 + (tier - 1) * 8
+    const tierHpMultiplier = Math.pow(1.35, Math.max(0, tier - 1))
+    const levelHpMultiplier = Math.pow(1.05, Math.max(0, game.level - 1))
+    this.maxHp = Math.ceil(2600 * tierHpMultiplier * levelHpMultiplier)
     this.hp = this.maxHp
-    this.contactDamage = 50
+    this.contactDamage = 45 + (tier - 1) * 6
     this.alive = true
     this.shootTimer = 0
-    this.shootInterval = 0.8
+    this.shootInterval = Math.max(0.35, 0.8 - (tier - 1) * 0.05)
     this.actionTimer = 0
+
+    this.bulletDamage = 26 + (tier - 1) * 4
+    this.bulletCount = Math.min(9, 5 + (tier - 1))
+    
+    // Shield system for waves 20+
+    this.hasShield = game.wave >= 20
+    this.maxShield = this.hasShield ? Math.ceil(this.maxHp * (0.28 + Math.min(0.1, (tier - 1) * 0.01))) : 0
+    this.shield = this.maxShield
+    this.shieldRegenTimer = 0
+    this.shieldRegenDelay = 3 // seconds before shield starts regenerating
+    this.shieldRegenRate = 50 + (tier - 1) * 8 // HP per second
   }
 
   update(dt) {
@@ -39,6 +53,16 @@ export default class Boss extends Entity {
     this.x += this.vx * dt
     this.y += this.vy * dt
 
+    // Shield regeneration logic
+    if (this.hasShield && this.shield < this.maxShield) {
+      this.shieldRegenTimer += dt
+      if (this.shieldRegenTimer >= this.shieldRegenDelay) {
+        this.shield = Math.min(this.shield + this.shieldRegenRate * dt, this.maxShield)
+      }
+    } else {
+      this.shieldRegenTimer = 0
+    }
+
     // Shooting pattern: burst of projectiles
     this.shootTimer -= dt
     if (this.shootTimer <= 0) {
@@ -52,31 +76,70 @@ export default class Boss extends Entity {
     const dy = py - ey
     const baseAngle = Math.atan2(dy, dx)
     const bulletSpeed = 400
-    const bulletCount = 5
+    const bulletCount = this.bulletCount
+
+    const cone = Math.PI / 3
+    const step = bulletCount <= 1 ? 0 : (cone / (bulletCount - 1))
+    const start = baseAngle - cone / 2
 
     for (let i = 0; i < bulletCount; i++) {
-      const angle = baseAngle + ((i - Math.floor(bulletCount / 2)) * Math.PI / 6)
+      const angle = start + i * step
       const vx = Math.cos(angle) * bulletSpeed
       const vy = Math.sin(angle) * bulletSpeed
       // Boss shoots enemy bullets
-      this.game.spawnEnemyBullet(ex, ey, vx, vy, { damage: 30 })
+      this.game.spawnEnemyBullet(ex, ey, vx, vy, { damage: this.bulletDamage })
     }
   }
 
   draw(ctx) {
     ctx.save()
+    
+    // Draw shield effect if active
+    if (this.hasShield && this.shield > 0) {
+      const cx = this.x + this.w / 2
+      const cy = this.y + this.h / 2
+      const shieldRadius = (this.w / 2) + 15
+      
+      // Shield glow effect
+      const gradient = ctx.createRadialGradient(cx, cy, shieldRadius - 10, cx, cy, shieldRadius + 5)
+      const shieldOpacity = (this.shield / this.maxShield) * 0.6
+      gradient.addColorStop(0, `rgba(0, 255, 255, 0)`)
+      gradient.addColorStop(0.7, `rgba(0, 255, 255, ${shieldOpacity * 0.3})`)
+      gradient.addColorStop(1, `rgba(0, 255, 255, ${shieldOpacity})`)
+      
+      ctx.fillStyle = gradient
+      ctx.beginPath()
+      ctx.arc(cx, cy, shieldRadius + 5, 0, Math.PI * 2)
+      ctx.fill()
+      
+      // Shield border
+      ctx.strokeStyle = `rgba(0, 255, 255, ${shieldOpacity})`
+      ctx.lineWidth = 2
+      ctx.beginPath()
+      ctx.arc(cx, cy, shieldRadius, 0, Math.PI * 2)
+      ctx.stroke()
+    }
+
+    // Draw boss body
     const cx = this.x + this.w / 2
     const cy = this.y + this.h / 2
-
-    // Main body - red crown-like shape for boss
-    ctx.fillStyle = '#FF0000'
-    ctx.shadowColor = 'rgba(255, 0, 0, 0.8)'
-    ctx.shadowBlur = 12
+    
+    // Main body with gradient
+    const bodyGradient = ctx.createRadialGradient(cx, cy, 0, cx, cy, this.w / 2)
+    bodyGradient.addColorStop(0, '#FF6666')
+    bodyGradient.addColorStop(1, '#CC3333')
+    
+    ctx.fillStyle = bodyGradient
     ctx.beginPath()
     ctx.arc(cx, cy, this.w / 2, 0, Math.PI * 2)
     ctx.fill()
-    ctx.shadowBlur = 0
-
+    
+    // Inner detail
+    ctx.fillStyle = '#AA2222'
+    ctx.beginPath()
+    ctx.arc(cx, cy, this.w / 3, 0, Math.PI * 2)
+    ctx.fill()
+    
     // Boss crown spikes
     ctx.strokeStyle = '#FF6666'
     ctx.lineWidth = 3
@@ -93,25 +156,48 @@ export default class Boss extends Entity {
     }
 
     // HP bar
-    const maxHp = 500
-    const pct = Math.max(0, this.hp / maxHp)
+    const hpPct = Math.max(0, this.hp / this.maxHp)
     ctx.fillStyle = 'rgba(0,0,0,0.6)'
     ctx.fillRect(this.x - 10, this.y - 20, this.w + 20, 8)
     ctx.fillStyle = '#FF6666'
-    ctx.fillRect(this.x - 10, this.y - 20, (this.w + 20) * pct, 8)
+    ctx.fillRect(this.x - 10, this.y - 20, (this.w + 20) * hpPct, 8)
+
+    // Shield bar (if has shield)
+    if (this.hasShield) {
+      const shieldPct = this.shield / this.maxShield
+      ctx.fillStyle = 'rgba(0,0,0,0.6)'
+      ctx.fillRect(this.x - 10, this.y - 30, this.w + 20, 6)
+      ctx.fillStyle = '#00FFFF'
+      ctx.fillRect(this.x - 10, this.y - 30, (this.w + 20) * shieldPct, 6)
+    }
 
     // Boss label
     ctx.fillStyle = '#FFF'
     ctx.font = 'bold 12px Arial'
     ctx.textAlign = 'center'
     ctx.textBaseline = 'bottom'
-    ctx.fillText('BOSS', cx, this.y - 25)
+    ctx.fillText(`BOSS x${this.appearance}`, cx, this.y - 25)
 
     ctx.restore()
   }
 
   takeDamage(d) {
-    this.hp -= d
+    // Reset shield regeneration when taking damage
+    this.shieldRegenTimer = 0
+    
+    // Apply damage to shield first if available
+    if (this.hasShield && this.shield > 0) {
+      const shieldDamage = Math.min(d, this.shield)
+      this.shield -= shieldDamage
+      const remainingDamage = d - shieldDamage
+      
+      if (remainingDamage > 0) {
+        this.hp -= remainingDamage
+      }
+    } else {
+      this.hp -= d
+    }
+    
     if (this.hp <= 0) {
       this.alive = false
     }

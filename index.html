@@ -1,101 +1,461 @@
 <!doctype html>
 <html lang="es">
+
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Shooter 2D Top-Down</title>
+  <!-- Bootstrap CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <!-- Bootstrap Icons -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+  <!-- Custom CSS -->
   <link rel="stylesheet" href="css/style.css">
 </head>
+
 <body>
   <div id="ui">
     <div id="startScreen" class="overlay show">
-      <h1>Shooter 2D</h1>
-        <div class="start-audio-settings">
-          <h3>Audio</h3>
-          <label><input type="checkbox" id="chkMusic" checked> Música</label>
-          <div>EFX:</div>
-          <div class="efx-row">
-            <label><input type="checkbox" id="chkShot" checked> Disparo</label>
-            <label><input type="checkbox" id="chkEnemyHit" checked> Golpe enemigo</label>
-            <label><input type="checkbox" id="chkEnemyDie" checked> Muerte enemigo</label>
-            <label><input type="checkbox" id="chkPlayerHurt" checked> Daño jugador</label>
-            <label><input type="checkbox" id="chkLevelUp" checked> Nivel alcanzado</label>
-            <label><input type="checkbox" id="chkStartSound" checked> Sonido de inicio</label>
+      <div class="container">
+        <div class="row justify-content-center align-items-center min-vh-100">
+          <div class="col-lg-8 col-md-10">
+            <div class="card bg-dark bg-opacity-90 border-0 shadow-lg">
+              <div class="card-body text-center p-5">
+                <!-- Logo y título -->
+                <div class="mb-4">
+                  <div class="d-inline-block">
+                    <i class="bi bi-crosshair text-danger display-1 mb-3"></i>
+                    <h1 class="display-3 fw-bold text-white mb-2">Shooter 2D</h1>
+                    <p class="lead text-info">Top-Down Action Game</p>
+                  </div>
+                </div>
+
+                <!-- Configuración de audio -->
+                <div class="card bg-secondary bg-opacity-25 border-secondary mb-4">
+                  <div class="card-header bg-transparent border-secondary">
+                    <h3 class="h5 mb-0 text-white">
+                      <i class="bi bi-volume-up me-2"></i>Configuración de Audio
+                    </h3>
+                  </div>
+                  <div class="card-body">
+                    <div class="row g-3">
+                      <div class="col-md-6">
+                        <div class="form-check form-switch form-check-lg d-flex align-items-center justify-content-center">
+                          <input class="form-check-input me-3" type="checkbox" id="chkMusic" checked>
+                          <label class="form-check-label text-white" for="chkMusic">
+                            <i class="bi bi-music-note-beamed me-2"></i>Música
+                          </label>
+                        </div>
+                      </div>
+                      <div class="col-md-6">
+                        <h6 class="text-white mb-3">
+                          <i class="bi bi-soundwave me-2"></i>Efectos de Sonido
+                        </h6>
+                        <div class="row g-2">
+                          <div class="col-6">
+                            <div class="form-check form-switch">
+                              <input class="form-check-input" type="checkbox" id="chkShot" checked>
+                              <label class="form-check-label text-white small" for="chkShot">Disparo</label>
+                            </div>
+                          </div>
+                          <div class="col-6">
+                            <div class="form-check form-switch">
+                              <input class="form-check-input" type="checkbox" id="chkEnemyHit" checked>
+                              <label class="form-check-label text-white small" for="chkEnemyHit">Golpe</label>
+                            </div>
+                          </div>
+                          <div class="col-6">
+                            <div class="form-check form-switch">
+                              <input class="form-check-input" type="checkbox" id="chkEnemyDie" checked>
+                              <label class="form-check-label text-white small" for="chkEnemyDie">Muerte</label>
+                            </div>
+                          </div>
+                          <div class="col-6">
+                            <div class="form-check form-switch">
+                              <input class="form-check-input" type="checkbox" id="chkPlayerHurt" checked>
+                              <label class="form-check-label text-white small" for="chkPlayerHurt">Daño</label>
+                            </div>
+                          </div>
+                          <div class="col-6">
+                            <div class="form-check form-switch">
+                              <input class="form-check-input" type="checkbox" id="chkLevelUp" checked>
+                              <label class="form-check-label text-white small" for="chkLevelUp">Nivel</label>
+                            </div>
+                          </div>
+                          <div class="col-6">
+                            <div class="form-check form-switch">
+                              <input class="form-check-input" type="checkbox" id="chkStartSound" checked>
+                              <label class="form-check-label text-white small" for="chkStartSound">Inicio</label>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Botones de acción -->
+                <div class="d-grid gap-3 mb-4">
+                  <button id="continueBtn" class="btn btn-success btn-lg hide">
+                    <i class="bi bi-play-circle me-2"></i>Continuar Partida
+                  </button>
+                  <button id="startBtn" class="btn btn-danger btn-lg">
+                    <i class="bi bi-power me-2"></i>Nueva Partida
+                  </button>
+                  <button id="deleteSaveBtn" class="btn btn-outline-warning btn-lg hide">
+                    <i class="bi bi-trash me-2"></i>Eliminar Partida
+                  </button>
+                </div>
+
+                <!-- Controles -->
+                <div class="alert alert-info bg-opacity-25 border-info">
+                  <h6 class="alert-heading">
+                    <i class="bi bi-controller me-2"></i>Controles
+                  </h6>
+                  <div class="row text-start">
+                    <div class="col-md-4">
+                      <p class="mb-1"><kbd>W A S D</kbd> - Moverse</p>
+                    </div>
+                    <div class="col-md-4">
+                      <p class="mb-1"><i class="bi bi-mouse"></i> - Apuntar</p>
+                    </div>
+                    <div class="col-md-4">
+                      <p class="mb-1"><i class="bi bi-mouse2"></i> - Disparar</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
-      <button id="startBtn">Iniciar</button>
-      <p>WASD para moverse — Mouse para apuntar — Click para disparar</p>
-    </div>
-
-    <div id="hud" class="overlay hud hide">
-      <div id="wave">Oleada: 0</div>
-      <div id="score">Puntos: 0</div>
-      <!-- level/xp moved to topControls to avoid duplication on mobile -->
+      </div>
     </div>
 
     <div id="gameOver" class="overlay hide">
-      <h2>Game Over</h2>
-      <div id="finalScore">0</div>
-      <button id="restartBtn">Reiniciar</button>
-    </div>
-      <div id="pauseScreen" class="overlay hide">
-        <h2>Pausa</h2>
-        <button id="resumeBtn">Continuar</button>
-            <div class="pause-controls">
-              <label for="volumeMusic">Volumen música</label>
-              <input id="volumeMusic" type="range" min="0" max="1" step="0.01" value="0.6">
-              <label for="volumeSfx">Volumen efectos</label>
-              <input id="volumeSfx" type="range" min="0" max="1" step="0.01" value="0.9">
-            </div>
-      </div>
+      <div class="container">
+        <div class="row justify-content-center align-items-center min-vh-100">
+          <div class="col-lg-6 col-md-8">
+            <div class="card bg-dark bg-opacity-90 border-0 shadow-lg">
+              <div class="card-body text-center p-5">
+                <!-- Icono de Game Over -->
+                <div class="mb-4">
+                  <i class="bi bi-skull text-danger display-1 mb-3"></i>
+                  <h2 class="display-4 fw-bold text-white mb-3">Game Over</h2>
+                </div>
 
-      <div id="levelUp" class="overlay hide">
-        <h2 class="lvl-title">Nivel 1 - Elige una mejora</h2>
-        <div class="lvl-opts">
-          <div class="upgrade-item">
-            <button class="upgrade-btn-minus" data-upgrade="speed" title="Restar punto">−</button>
-            <button class="upgrade-btn-main" data-upgrade="speed">Velocidad</button>
-            <span class="upgrade-level"></span>
-          </div>
-          <div class="upgrade-item">
-            <button class="upgrade-btn-minus" data-upgrade="damage" title="Restar punto">−</button>
-            <button class="upgrade-btn-main" data-upgrade="damage">Daño</button>
-            <span class="upgrade-level"></span>
-          </div>
-          <div class="upgrade-item">
-            <button class="upgrade-btn-minus" data-upgrade="defense" title="Restar punto">−</button>
-            <button class="upgrade-btn-main" data-upgrade="defense">Defensa</button>
-            <span class="upgrade-level"></span>
-          </div>
-          <div class="upgrade-item">
-            <button class="upgrade-btn-minus" data-upgrade="dualShot" title="Restar punto">−</button>
-            <button class="upgrade-btn-main" data-upgrade="dualShot">Doble Cañón</button>
-            <span class="upgrade-level"></span>
-          </div>
-          <div class="upgrade-item">
-            <button class="upgrade-btn-minus" data-upgrade="fireRate" title="Restar punto">−</button>
-            <button class="upgrade-btn-main" data-upgrade="fireRate">Velocidad de Disparo</button>
-            <span class="upgrade-level"></span>
-          </div>
-          <div class="upgrade-item">
-            <button class="upgrade-btn-minus" data-upgrade="tripleShot" title="Restar punto">−</button>
-            <button class="upgrade-btn-main" data-upgrade="tripleShot">Triple Cañón</button>
-            <span class="upgrade-level"></span>
+                <!-- Estadísticas finales -->
+                <div class="card bg-danger bg-opacity-25 border-danger mb-4">
+                  <div class="card-header bg-transparent border-danger">
+                    <h3 class="h5 mb-0 text-white">
+                      <i class="bi bi-trophy me-2"></i>Estadísticas Finales
+                    </h3>
+                  </div>
+                  <div class="card-body">
+                    <div class="row text-center">
+                      <div class="col-4">
+                        <div class="text-warning">
+                          <i class="bi bi-star-fill display-6"></i>
+                          <h4 class="h5 text-white mt-2">Puntuación</h4>
+                          <p id="finalScore" class="h3 text-warning mb-0">0</p>
+                        </div>
+                      </div>
+                      <div class="col-4">
+                        <div class="text-info">
+                          <i class="bi bi-flag-fill display-6"></i>
+                          <h4 class="h5 text-white mt-2">Oleada</h4>
+                          <p id="finalWave" class="h3 text-info mb-0">0</p>
+                        </div>
+                      </div>
+                      <div class="col-4">
+                        <div class="text-success">
+                          <i class="bi bi-graph-up display-6"></i>
+                          <h4 class="h5 text-white mt-2">Nivel</h4>
+                          <p id="finalLevel" class="h3 text-success mb-0">1</p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Botones de acción -->
+                <div class="d-grid gap-3">
+                  <button id="restartBtn" class="btn btn-success btn-lg">
+                    <i class="bi bi-arrow-clockwise me-2"></i>Reiniciar Juego
+                  </button>
+                  <button id="menuBtn" class="btn btn-outline-primary btn-lg">
+                    <i class="bi bi-house me-2"></i>Volver al Menú
+                  </button>
+                </div>
+
+                <!-- Mensaje motivacional -->
+                <div class="alert alert-warning bg-opacity-25 border-warning mt-4">
+                  <h6 class="alert-heading">
+                    <i class="bi bi-lightbulb me-2"></i>¡No te rindas!
+                  </h6>
+                  <p class="mb-0">Cada partida es una oportunidad para mejorar. ¡Inténtalo de nuevo!</p>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
-        <button id="closeUpgradeBtn" class="close-btn hide">Cerrar</button>
       </div>
+    </div>
+
+    <div id="pauseScreen" class="overlay hide">
+      <div class="container">
+        <div class="row justify-content-center align-items-center min-vh-100">
+          <div class="col-lg-6 col-md-8">
+            <div class="card bg-dark bg-opacity-90 border-0 shadow-lg">
+              <div class="card-body text-center p-5">
+                <!-- Icono de pausa -->
+                <div class="mb-4">
+                  <i class="bi bi-pause-circle text-info display-1 mb-3"></i>
+                  <h2 class="display-4 fw-bold text-white mb-3">Juego Pausado</h2>
+                </div>
+
+                <!-- Controles de volumen -->
+                <div class="card bg-info bg-opacity-25 border-info mb-4">
+                  <div class="card-header bg-transparent border-info">
+                    <h3 class="h5 mb-0 text-white">
+                      <i class="bi bi-sliders me-2"></i>Configuración de Audio
+                    </h3>
+                  </div>
+                  <div class="card-body">
+                    <div class="mb-4">
+                      <label for="volumeMusic" class="form-label text-white">
+                        <i class="bi bi-music-note-beamed me-2"></i>Volumen de Música
+                      </label>
+                      <div class="d-flex align-items-center gap-3">
+                        <i class="bi bi-volume-mute text-white"></i>
+                        <input type="range" class="form-range flex-grow-1" id="volumeMusic" 
+                               min="0" max="1" step="0.01" value="0.6">
+                        <i class="bi bi-volume-up text-white"></i>
+                        <span id="volumeMusicValue" class="text-white badge bg-secondary">60%</span>
+                      </div>
+                    </div>
+                    <div class="mb-3">
+                      <label for="volumeSfx" class="form-label text-white">
+                        <i class="bi bi-soundwave me-2"></i>Volumen de Efectos
+                      </label>
+                      <div class="d-flex align-items-center gap-3">
+                        <i class="bi bi-volume-mute text-white"></i>
+                        <input type="range" class="form-range flex-grow-1" id="volumeSfx" 
+                               min="0" max="1" step="0.01" value="0.9">
+                        <i class="bi bi-volume-up text-white"></i>
+                        <span id="volumeSfxValue" class="text-white badge bg-secondary">90%</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Botones de acción -->
+                <div class="d-grid gap-3 mb-4">
+                  <button id="resumeBtn" class="btn btn-success btn-lg">
+                    <i class="bi bi-play-circle me-2"></i>Continuar Juego
+                  </button>
+                  <button id="settingsBtn" class="btn btn-outline-secondary btn-lg">
+                    <i class="bi bi-gear me-2"></i>Configuración
+                  </button>
+                  <button id="quitBtn" class="btn btn-outline-danger btn-lg">
+                    <i class="bi bi-box-arrow-right me-2"></i>Salir al Menú
+                  </button>
+                </div>
+
+                <!-- Información -->
+                <div class="alert alert-secondary bg-opacity-25 border-secondary">
+                  <h6 class="alert-heading">
+                    <i class="bi bi-info-circle me-2"></i>Consejo
+                  </h6>
+                  <p class="mb-0">Presiona <kbd>ESC</kbd> o <kbd>P</kbd> para pausar y reanudar rápidamente.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <canvas id="gameCanvas" width="960" height="640"></canvas>
-  <!-- Top controls: level, XP, lives, fullscreen and pause -->
-  <div id="topControls" class="overlay top-controls hide">
-    <div id="level"><span class="tc-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z" fill="currentColor"/></svg></span><span class="tc-text">Nivel: 1</span></div>
-    <div id="xp"><span class="tc-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 2L15 8l6 .5-4.5 3.8L18 20l-6-3.5L6 20l1.5-7.7L3 8.5 9 8 12 2z" fill="currentColor"/></svg></span><span class="tc-text">XP: 0/100</span></div>
-    <div id="lives"><span class="tc-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 21s-7-4.35-9-7.03C1.63 11.44 3.5 7 7.5 7c2.04 0 3.04 1.25 4.5 3.09C13.46 8.25 14.46 7 16.5 7 20.5 7 22.37 11.44 21 13.97 19 16.65 12 21 12 21z" fill="currentColor"/></svg></span><span class="tc-text">Vida:</span></div>
-    <button id="fullscreenBtn" aria-label="Pantalla completa"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3 9V3h6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 15v6h-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 3h-6v6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 21v-6h6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-    <button id="pauseBtn" class="mobile-pause" aria-label="Pausar juego"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/></svg></button>
+
+  <!-- HUD del juego -->
+  <div id="hud" class="overlay hide">
+    <div class="hud-item wave">
+      <i class="bi bi-flag-fill text-warning"></i>
+      <span>Oleada <span id="wave">0</span></span>
+    </div>
+    <div class="hud-item score">
+      <i class="bi bi-star-fill text-warning"></i>
+      <span>Puntos <span id="score">0</span></span>
+    </div>
+    <div class="hud-item level">
+      <i class="bi bi-trophy-fill text-info"></i>
+      <span>Nivel <span id="level">1</span></span>
+    </div>
+    <div class="hud-item xp">
+      <i class="bi bi-lightning-fill text-success"></i>
+      <span>XP <span id="xp">0</span>/<span id="xpToNext">100</span></span>
+    </div>
+    <div class="hud-item kills">
+      <i class="bi bi-skull-fill text-danger"></i>
+      <span>Kills <span id="kills">0</span></span>
+    </div>
+    <div class="hud-item skills">
+      <i class="bi bi-star-fill text-warning"></i>
+      <span>Habilidades <span id="skillPoints">0</span></span>
+    </div>
+    <div class="hud-item health-bar">
+      <i class="bi bi-heart-fill text-danger"></i>
+      <div class="health-container">
+        <span>Vida</span>
+        <div class="health-bar-bg">
+          <div id="healthBar" class="health-bar-fill"></div>
+        </div>
+        <span id="healthText">100/100</span>
+      </div>
+    </div>
   </div>
+
+  <!-- Indicador de guardado automático -->
+  <div id="saveIndicator" class="save-indicator"> Partida guardada</div>
+
+  <!-- Pantalla de nivel up -->
+  <div id="levelUp" class="overlay hide">
+    <div class="container">
+      <div class="row justify-content-center align-items-center min-vh-100">
+        <div class="col-lg-10 col-md-12">
+          <div class="card bg-dark bg-opacity-90 border-0 shadow-lg">
+            <div class="card-body text-center p-4 p-md-5">
+              <div class="mb-4">
+                <i class="bi bi-trophy-fill text-warning display-1 mb-3"></i>
+                <h2 class="lvl-title display-5 fw-bold text-white mb-2">¡Nivel Completado!</h2>
+                <p class="lead text-info mb-3">Elige tus mejoras con sabiduría</p>
+                <div class="badge bg-success p-2">
+                  <i class="bi bi-star-fill me-1"></i>
+                  <span id="skillPointsLevelUp">1</span> Punto(s) de Habilidad Disponible(s)
+                </div>
+              </div>
+
+              <div class="row g-3 g-md-4 mb-4">
+                <div class="col-lg-4 col-md-6">
+                  <div class="card bg-secondary bg-opacity-25 border-secondary h-100">
+                    <div class="card-body">
+                      <div class="d-flex align-items-center justify-content-between mb-3">
+                        <h5 class="card-title text-white mb-0"><i class="bi bi-lightning-fill text-warning me-2"></i>Velocidad</h5>
+                        <span class="upgrade-level badge bg-primary">0/10</span>
+                      </div>
+                      <p class="text-white-50 small mb-3">Aumenta tu velocidad de movimiento</p>
+                      <div class="btn-group w-100" role="group">
+                        <button class="upgrade-btn-minus btn btn-outline-danger flex-fill" data-upgrade="speed" title="Restar punto"><i class="bi bi-dash"></i></button>
+                        <button class="upgrade-btn-main btn btn-success flex-fill" data-upgrade="speed"><i class="bi bi-plus"></i> Mejorar</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="col-lg-4 col-md-6">
+                  <div class="card bg-secondary bg-opacity-25 border-secondary h-100">
+                    <div class="card-body">
+                      <div class="d-flex align-items-center justify-content-between mb-3">
+                        <h5 class="card-title text-white mb-0"><i class="bi bi-fire text-danger me-2"></i>Daño</h5>
+                        <span class="upgrade-level badge bg-primary">0/10</span>
+                      </div>
+                      <p class="text-white-50 small mb-3">Incrementa el daño de tus disparos</p>
+                      <div class="btn-group w-100" role="group">
+                        <button class="upgrade-btn-minus btn btn-outline-danger flex-fill" data-upgrade="damage" title="Restar punto"><i class="bi bi-dash"></i></button>
+                        <button class="upgrade-btn-main btn btn-success flex-fill" data-upgrade="damage"><i class="bi bi-plus"></i> Mejorar</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="col-lg-4 col-md-6">
+                  <div class="card bg-secondary bg-opacity-25 border-secondary h-100">
+                    <div class="card-body">
+                      <div class="d-flex align-items-center justify-content-between mb-3">
+                        <h5 class="card-title text-white mb-0"><i class="bi bi-shield-fill text-info me-2"></i>Defensa</h5>
+                        <span class="upgrade-level badge bg-primary">0/10</span>
+                      </div>
+                      <p class="text-white-50 small mb-3">Mejora tu resistencia al daño</p>
+                      <div class="btn-group w-100" role="group">
+                        <button class="upgrade-btn-minus btn btn-outline-danger flex-fill" data-upgrade="defense" title="Restar punto"><i class="bi bi-dash"></i></button>
+                        <button class="upgrade-btn-main btn btn-success flex-fill" data-upgrade="defense"><i class="bi bi-plus"></i> Mejorar</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="col-lg-4 col-md-6">
+                  <div class="card bg-secondary bg-opacity-25 border-secondary h-100">
+                    <div class="card-body">
+                      <div class="d-flex align-items-center justify-content-between mb-3">
+                        <h5 class="card-title text-white mb-0"><i class="bi bi-bullseye text-warning me-2"></i>Doble Cañón</h5>
+                        <span class="upgrade-level badge bg-primary">0/5</span>
+                      </div>
+                      <p class="text-white-50 small mb-3">Dispara dos proyectiles simultáneamente</p>
+                      <div class="btn-group w-100" role="group">
+                        <button class="upgrade-btn-minus btn btn-outline-danger flex-fill" data-upgrade="dualShot" title="Restar punto"><i class="bi bi-dash"></i></button>
+                        <button class="upgrade-btn-main btn btn-success flex-fill" data-upgrade="dualShot"><i class="bi bi-plus"></i> Mejorar</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="col-lg-4 col-md-6">
+                  <div class="card bg-secondary bg-opacity-25 border-secondary h-100">
+                    <div class="card-body">
+                      <div class="d-flex align-items-center justify-content-between mb-3">
+                        <h5 class="card-title text-white mb-0"><i class="bi bi-speedometer2 text-success me-2"></i>Vel. Disparo</h5>
+                        <span class="upgrade-level badge bg-primary">0/10</span>
+                      </div>
+                      <p class="text-white-50 small mb-3">Reduce el tiempo entre disparos</p>
+                      <div class="btn-group w-100" role="group">
+                        <button class="upgrade-btn-minus btn btn-outline-danger flex-fill" data-upgrade="fireRate" title="Restar punto"><i class="bi bi-dash"></i></button>
+                        <button class="upgrade-btn-main btn btn-success flex-fill" data-upgrade="fireRate"><i class="bi bi-plus"></i> Mejorar</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="col-lg-4 col-md-6">
+                  <div class="card bg-secondary bg-opacity-25 border-secondary h-100">
+                    <div class="card-body">
+                      <div class="d-flex align-items-center justify-content-between mb-3">
+                        <h5 class="card-title text-white mb-0"><i class="bi bi-triangle-fill text-danger me-2"></i>Triple Cañón</h5>
+                        <span class="upgrade-level badge bg-primary">0/3</span>
+                      </div>
+                      <p class="text-white-50 small mb-3">Dispara tres proyectiles en abanico</p>
+                      <div class="btn-group w-100" role="group">
+                        <button class="upgrade-btn-minus btn btn-outline-danger flex-fill" data-upgrade="tripleShot" title="Restar punto"><i class="bi bi-dash"></i></button>
+                        <button class="upgrade-btn-main btn btn-success flex-fill" data-upgrade="tripleShot"><i class="bi bi-plus"></i> Mejorar</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="d-grid gap-2 d-md-flex justify-content-md-center">
+                <button id="closeUpgradeBtn" class="btn btn-outline-primary btn-lg hide">
+                  <i class="bi bi-x-circle me-2"></i>Cerrar y Continuar
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- Top controls: fullscreen y pause -->
+  <div id="topControls" class="overlay top-controls hide">
+    <button id="fullscreenBtn" aria-label="Pantalla completa">
+      <i class="bi bi-fullscreen"></i>
+    </button>
+    <button id="pauseBtn" class="mobile-pause" aria-label="Pausar juego">
+      <i class="bi bi-pause-fill"></i>
+    </button>
+  </div>
+  
   <!-- Mobile virtual sticks -->
   <div id="joyLeft" class="joy overlay hide">
     <div class="joy-base"></div>
@@ -105,6 +465,8 @@
     <div class="joy-base"></div>
     <div class="joy-knob"></div>
   </div>
+  
   <script type="module" src="js/main.js"></script>
 </body>
+
 </html>

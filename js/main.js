@@ -17,6 +17,16 @@ window.addEventListener('resize', resizeCanvas)
 resizeCanvas()
 
 function _bindUI(){
+  // Verificar si hay partida guardada y mostrar/ocultar botones correspondientes
+  const hasSave = localStorage.getItem('shooterGameSave')
+  const continueBtnEl = document.getElementById('continueBtn')
+  const deleteSaveBtnEl = document.getElementById('deleteSaveBtn')
+  
+  if (hasSave && continueBtnEl && deleteSaveBtnEl) {
+    continueBtnEl.classList.remove('hide')
+    deleteSaveBtnEl.classList.remove('hide')
+  }
+  
   const startBtn = document.getElementById('startBtn')
   if(!startBtn){ console.warn('startBtn not found in DOM') }
   else startBtn.addEventListener('click', ()=>{
@@ -37,6 +47,76 @@ function _bindUI(){
     audio.playBackground()
     try{ game.start() }catch(err){ console.error('game.start() error:', err) }
   })
+
+  // Botón de continuar partida
+  if(continueBtnEl) {
+    continueBtnEl.addEventListener('click', ()=>{
+      console.log('continue button clicked')
+      const ss = document.getElementById('startScreen')
+      if(ss){ ss.classList.add('hide'); ss.classList.remove('show') }
+      const hud = document.getElementById('hud')
+      if(hud){ hud.classList.remove('hide'); hud.classList.add('show') }
+      // show top controls
+      try{ const top = document.getElementById('topControls'); if(top){ top.classList.remove('hide'); top.classList.add('show') } }catch(e){}
+      // ensure other overlays hidden
+      const p = document.getElementById('pauseScreen'); if(p){ p.classList.add('hide'); p.classList.remove('show') }
+      const lu = document.getElementById('levelUp'); if(lu){ lu.classList.add('hide'); lu.classList.remove('show') }
+      // resume audio on user gesture
+      if(audio && audio.ctx && audio.ctx.state === 'suspended') audio.ctx.resume()
+      try{ if(audio && audio.playStart) audio.playStart() }catch(e){}
+      audio.playBackground()
+      try{ game.start() }catch(err){ console.error('game.start() error:', err) }
+    })
+  }
+
+  // Botón de eliminar partida
+  if(deleteSaveBtnEl) {
+    deleteSaveBtnEl.addEventListener('click', ()=>{
+      if(confirm('¿Estás seguro de que quieres eliminar la partida guardada?')) {
+        game.deleteSave()
+        deleteSaveBtnEl.classList.add('hide')
+        continueBtnEl.classList.add('hide')
+        console.log('Partida eliminada')
+      }
+    })
+  }
+
+  // Botón de volver al menú desde Game Over
+  const menuBtn = document.getElementById('menuBtn')
+  if(menuBtn) {
+    menuBtn.addEventListener('click', ()=>{
+      location.reload() // Recargar la página para volver al menú
+    })
+  }
+
+  // Botón de salir al menú desde pausa
+  const quitBtn = document.getElementById('quitBtn')
+  if(quitBtn) {
+    quitBtn.addEventListener('click', ()=>{
+      if(confirm('¿Estás seguro de que quieres salir al menú principal?')) {
+        location.reload()
+      }
+    })
+  }
+
+  // Actualizar valores de volumen en tiempo real
+  const volumeMusic = document.getElementById('volumeMusic')
+  const volumeMusicValue = document.getElementById('volumeMusicValue')
+  if(volumeMusic && volumeMusicValue) {
+    volumeMusic.addEventListener('input', (e)=>{
+      const value = Math.round(e.target.value * 100)
+      volumeMusicValue.textContent = value + '%'
+    })
+  }
+
+  const volumeSfx = document.getElementById('volumeSfx')
+  const volumeSfxValue = document.getElementById('volumeSfxValue')
+  if(volumeSfx && volumeSfxValue) {
+    volumeSfx.addEventListener('input', (e)=>{
+      const value = Math.round(e.target.value * 100)
+      volumeSfxValue.textContent = value + '%'
+    })
+  }
 
   const restartBtn = document.getElementById('restartBtn')
   if(!restartBtn) console.warn('restartBtn not found in DOM')

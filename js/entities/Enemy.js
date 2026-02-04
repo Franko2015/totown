@@ -23,6 +23,8 @@ export default class Enemy extends Entity{
       this.contactDamage = 35
     }
     this.alive = true
+    this.hitFlash = 0
+    this.aimAngle = 0
     // Tank shooting
     this.shootTimer = 0
     this.shootInterval = 1.5 // Tank shoots every 1.5 seconds
@@ -38,10 +40,13 @@ export default class Enemy extends Entity{
     const dx = cx-ex
     const dy = cy-ey
     const dist = Math.hypot(dx,dy) || 1
+    this.aimAngle = Math.atan2(dy, dx)
     this.vx = (dx/dist)*this.speed
     this.vy = (dy/dist)*this.speed
     this.x += this.vx * dt
     this.y += this.vy * dt
+
+    if (this.hitFlash > 0) this.hitFlash -= dt
 
     // Tank shooting
     if (this.type === 'tank') {
@@ -65,26 +70,103 @@ export default class Enemy extends Entity{
 
   draw(ctx){
     ctx.save()
-    // type-based styling
-    let color = '#ffd27b'
-    let radius = Math.max(this.w,this.h)/2
-    if(this.type==='fast'){ color = '#ff7b7b'; radius = Math.max(this.w,this.h)/2 * 0.85 }
-    if(this.type==='tank'){ color = '#7b9cff'; radius = Math.max(this.w,this.h)/2 * 1.2 }
-
     const cx = this.x + this.w/2
     const cy = this.y + this.h/2
-    ctx.beginPath()
-    ctx.fillStyle = color
-    ctx.shadowColor = 'rgba(0,0,0,0.4)'
-    ctx.shadowBlur = 6
-    ctx.arc(cx, cy, radius, 0, Math.PI*2)
-    ctx.fill()
-    ctx.shadowBlur = 0
 
-    // add an eye or turret for tank
-    if(this.type==='tank'){
-      ctx.save(); ctx.translate(cx,cy); ctx.fillStyle='#223'; ctx.fillRect(-6,-10,12,6); ctx.restore()
+    const flash = this.hitFlash > 0 ? Math.min(1, this.hitFlash / 0.12) : 0
+    const a = this.aimAngle
+    const r = Math.max(this.w, this.h) / 2
+
+    const roundRect = (x, y, w, h, r) => {
+      if (ctx.roundRect) {
+        ctx.beginPath()
+        ctx.roundRect(x, y, w, h, r)
+        return
+      }
+      const rr = Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2)
+      ctx.beginPath()
+      ctx.moveTo(x + rr, y)
+      ctx.arcTo(x + w, y, x + w, y + h, rr)
+      ctx.arcTo(x + w, y + h, x, y + h, rr)
+      ctx.arcTo(x, y + h, x, y, rr)
+      ctx.arcTo(x, y, x + w, y, rr)
     }
+
+    ctx.save()
+    ctx.translate(cx, cy)
+    ctx.rotate(a)
+
+    let fill = '#ffd27b'
+    let stroke = 'rgba(255,255,255,0.35)'
+    let glow = 'rgba(255,210,140,0.35)'
+    let scale = 1
+    if (this.type === 'fast') {
+      fill = '#ff7b7b'
+      glow = 'rgba(255,120,120,0.35)'
+      scale = 0.9
+    } else if (this.type === 'tank') {
+      fill = '#7b9cff'
+      glow = 'rgba(120,160,255,0.35)'
+      scale = 1.25
+    }
+
+    if (flash > 0) {
+      fill = '#ffffff'
+      stroke = 'rgba(255,255,255,0.85)'
+      glow = 'rgba(255,255,255,0.5)'
+    }
+
+    ctx.shadowColor = glow
+    ctx.shadowBlur = 10
+    ctx.lineWidth = 2
+    ctx.strokeStyle = stroke
+    ctx.fillStyle = fill
+
+    if (this.type === 'fast') {
+      ctx.beginPath()
+      ctx.moveTo(r * 1.2 * scale, 0)
+      ctx.lineTo(-r * 0.9 * scale, r * 0.75 * scale)
+      ctx.lineTo(-r * 0.6 * scale, 0)
+      ctx.lineTo(-r * 0.9 * scale, -r * 0.75 * scale)
+      ctx.closePath()
+      ctx.fill()
+      ctx.stroke()
+      ctx.shadowBlur = 0
+      ctx.strokeStyle = 'rgba(255,255,255,0.25)'
+      ctx.beginPath()
+      ctx.moveTo(-r * 1.2, 0)
+      ctx.lineTo(-r * 1.6, 0)
+      ctx.stroke()
+    } else if (this.type === 'tank') {
+      const s = r * 1.05 * scale
+      roundRect(-s, -s, s * 2, s * 2, 6)
+      ctx.fill()
+      ctx.stroke()
+      ctx.shadowBlur = 0
+      ctx.fillStyle = 'rgba(20, 20, 30, 0.75)'
+      roundRect(-s * 0.55, -s * 0.55, s * 1.1, s * 1.1, 5)
+      ctx.fill()
+      ctx.fillStyle = 'rgba(15, 15, 18, 0.95)'
+      ctx.fillRect(s * 0.25, -5, s * 1.0, 10)
+    } else {
+      ctx.beginPath()
+      ctx.moveTo(r * 1.05, 0)
+      for (let i = 1; i < 6; i++) {
+        const th = (Math.PI * 2 * i) / 6
+        const rr = r * (i % 2 ? 0.92 : 1.05)
+        ctx.lineTo(Math.cos(th) * rr, Math.sin(th) * rr)
+      }
+      ctx.closePath()
+      ctx.fill()
+      ctx.stroke()
+      ctx.shadowBlur = 0
+      ctx.fillStyle = 'rgba(30, 30, 35, 0.75)'
+      ctx.beginPath()
+      ctx.arc(r * 0.25, -r * 0.15, 3, 0, Math.PI * 2)
+      ctx.fill()
+    }
+
+    ctx.restore()
 
     // HP bar above
     const pct = Math.max(0, this.hp / this.maxHp)
@@ -97,6 +179,7 @@ export default class Enemy extends Entity{
 
   takeDamage(d){
     this.hp -= d
+    this.hitFlash = 0.12
     if(this.hp<=0) this.alive = false
   }
 }
