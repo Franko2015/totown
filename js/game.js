@@ -601,10 +601,21 @@ render(){
   const ctx = this.ctx;
   ctx.clearRect(0, 0, this.width, this.height);
 
-  // draw background (simple grid)
+  // draw background (futuristic, but playable)
   ctx.save();
-  ctx.fillStyle = '#081218';
+  const bg = ctx.createLinearGradient(0, 0, this.width, this.height)
+  bg.addColorStop(0, '#040915')
+  bg.addColorStop(0.45, '#070d1f')
+  bg.addColorStop(1, '#0a1326')
+  ctx.fillStyle = bg
   ctx.fillRect(0, 0, this.width, this.height);
+
+  // subtle vignette
+  const vig = ctx.createRadialGradient(this.width / 2, this.height / 2, 50, this.width / 2, this.height / 2, Math.max(this.width, this.height) * 0.75)
+  vig.addColorStop(0, 'rgba(0,0,0,0)')
+  vig.addColorStop(1, 'rgba(0,0,0,0.45)')
+  ctx.fillStyle = vig
+  ctx.fillRect(0, 0, this.width, this.height)
 
   // apply camera zoom and translate world to camera
   ctx.save();  
@@ -617,8 +628,8 @@ render(){
     ctx.scale(this.camera.zoom, this.camera.zoom);
   ctx.translate(-this.camera.x, -this.camera.y);
 
-  // draw biome tiles
-  const colors = ['#0f2a46', '#112b19', '#14331e', '#3a2f1c'];
+  // draw biome tiles (cyber palette)
+  const colors = ['#061a2b', '#071d2a', '#081525', '#15102a'];
   for (let r = 0; r < this.mapRows; r++) {
     for (let c = 0; c < this.mapCols; c++) {
       const b = this.map[r][c];
@@ -627,15 +638,36 @@ render(){
     }
   }
 
-  // background grid
-  ctx.strokeStyle = '#1b2a33'
+  // background grid (subtle + readable)
+  ctx.save()
   ctx.lineWidth = 1
+
+  ctx.strokeStyle = 'rgba(79, 252, 255, 0.05)'
   for (let gx = 0; gx < this.worldWidth; gx += 100) {
     ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, this.worldHeight); ctx.stroke()
   }
   for (let gy = 0; gy < this.worldHeight; gy += 100) {
     ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(this.worldWidth, gy); ctx.stroke()
   }
+
+  ctx.strokeStyle = 'rgba(255, 79, 216, 0.05)'
+  for (let gx = 0; gx < this.worldWidth; gx += 400) {
+    ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, this.worldHeight); ctx.stroke()
+  }
+  for (let gy = 0; gy < this.worldHeight; gy += 400) {
+    ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(this.worldWidth, gy); ctx.stroke()
+  }
+  ctx.restore()
+
+  // world boundary frame (so you feel the playable limits)
+  ctx.save()
+  ctx.strokeStyle = 'rgba(79, 252, 255, 0.18)'
+  ctx.lineWidth = 4
+  ctx.strokeRect(0, 0, this.worldWidth, this.worldHeight)
+  ctx.strokeStyle = 'rgba(255, 79, 216, 0.10)'
+  ctx.lineWidth = 2
+  ctx.strokeRect(6, 6, this.worldWidth - 12, this.worldHeight - 12)
+  ctx.restore()
 
   // draw entities
   for (const e of this.entities) e.draw(ctx)
@@ -754,7 +786,6 @@ _drawScreenOverlay(ctx){
   const upgrades = ['speed', 'damage', 'defense', 'dualShot', 'fireRate', 'tripleShot']
   const upgradeLabels = ['Velocidad', 'Daño', 'Defensa', 'Doble Cañón', 'RdF', 'Triple Cañón']
   
-  ctx.fillText('=== ESTADÍSTICAS ===' , 10, y)
   y += 16
   
   for (let i = 0; i < upgrades.length; i++) {
@@ -765,7 +796,6 @@ _drawScreenOverlay(ctx){
     if (upgrades[i] === 'tripleShot' && this.upgradeSystem.upgradeStats['dualShot'].level < 3) {
       const dualLevel = this.upgradeSystem.upgradeStats['dualShot'].level
       ctx.fillStyle = 'rgba(150, 80, 80, 0.8)' // Reddish for locked
-      ctx.fillText(`${upgradeLabels[i]}: 🔒 Requiere Doble Cañón ${dualLevel}/3`, 10, y)
       y += 14
       continue
     }
@@ -778,7 +808,6 @@ _drawScreenOverlay(ctx){
     else if (level > 0) ctx.fillStyle = 'rgba(100, 220, 255, 0.95)' // Cyan for active upgrades
     else ctx.fillStyle = 'rgba(200, 200, 200, 0.7)' // Gray for unused
     
-    ctx.fillText(text, 10, y)
     y += 14
   }
   
@@ -790,7 +819,6 @@ _drawScreenOverlay(ctx){
     ctx.textBaseline = 'bottom'
     ctx.shadowColor = 'rgba(255, 215, 0, 0.8)'
     ctx.shadowBlur = 15
-    ctx.fillText(`✨ x2 XP (${Math.ceil(this.player.xp2xTimer)}s) ✨`, this.width / 2, this.height - 20)
     ctx.shadowBlur = 0
   }
   
@@ -816,7 +844,6 @@ _drawScreenOverlay(ctx){
     ctx.textBaseline = 'middle'
     ctx.shadowColor = 'rgba(255, 50, 0, 0.9)'
     ctx.shadowBlur = 20
-    ctx.fillText(this.milestoneMessage, this.width / 2, this.height / 2 - 50)
     ctx.shadowBlur = 0
     ctx.restore()
   }
@@ -846,13 +873,6 @@ _drawBossHealthBar(ctx){
   // Health bar
   ctx.fillStyle = `rgba(${Math.floor(255 * (1 - pct))}, ${Math.floor(255 * pct)}, 0, 0.9)`
   ctx.fillRect(barX, barY, barWidth * pct, barHeight)
-  
-  // HP text
-  ctx.fillStyle = '#FFF'
-  ctx.font = 'bold 14px Arial'
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  ctx.fillText(`BOSS - ${Math.ceil(this.boss.hp)}/${this.boss.maxHp}`, this.width / 2, barY + barHeight / 2)
   
   ctx.restore()
 }
@@ -888,7 +908,8 @@ _updateHUD(){
     this.reset()
   }
 
-  reset(){
+  reset(opts = {}){
+    const useSaveData = (opts.useSaveData !== undefined) ? opts.useSaveData : true
     // stop whatever's running
     try{ this.stop() }catch(e){}
     // reset collections
@@ -912,7 +933,7 @@ _updateHUD(){
     this.entities.push(this.player)
 
     // Si hay datos guardados, los aplicamos. Si no, usamos valores por defecto
-    if (this.saveData) {
+    if (useSaveData && this.saveData) {
       this.applySaveData()
     } else {
       // basic counters/stats (valores por defecto)

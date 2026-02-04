@@ -65,6 +65,12 @@ export default class Player extends Entity {
     this.x += this.vx * dt
     this.y += this.vy * dt
 
+    // Clamp to world bounds (playable limits)
+    const ww = this.game.worldWidth
+    const wh = this.game.worldHeight
+    this.x = Math.max(0, Math.min(this.x, ww - this.w))
+    this.y = Math.max(0, Math.min(this.y, wh - this.h))
+
     // shooting
     this._shootTimer -= dt
     // determine aim either from mouse (desktop) or right stick (mobile)

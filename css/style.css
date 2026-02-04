@@ -6,6 +6,10 @@
   --danger-color: #dc3545;
   --warning-color: #ffc107;
   --info-color: #0dcaf0;
+  --neon-cyan: #4ffcff;
+  --neon-pink: #ff4fd8;
+  --neon-violet: #8b5cff;
+  --panel-bg: rgba(6, 10, 18, 0.78);
 }
 
 html,
@@ -53,9 +57,143 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.8);
-  backdrop-filter: blur(5px);
+  background:
+    radial-gradient(1200px 700px at 20% 20%, rgba(79, 252, 255, 0.10), rgba(0,0,0,0) 55%),
+    radial-gradient(900px 600px at 80% 60%, rgba(255, 79, 216, 0.08), rgba(0,0,0,0) 60%),
+    linear-gradient(180deg, rgba(2, 6, 12, 0.86), rgba(2, 6, 12, 0.92));
+  backdrop-filter: blur(10px);
   z-index: 1000;
+}
+
+#startScreen::before,
+#gameOver::before,
+#pauseScreen::before,
+#levelUp::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.18;
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      rgba(255,255,255,0.22) 0px,
+      rgba(255,255,255,0.22) 1px,
+      rgba(0,0,0,0) 3px,
+      rgba(0,0,0,0) 6px
+    );
+  mix-blend-mode: overlay;
+}
+
+#startScreen::after,
+#gameOver::after,
+#pauseScreen::after,
+#levelUp::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, rgba(79,252,255,0.12), rgba(255,79,216,0.10), rgba(139,92,255,0.10));
+  opacity: 0.10;
+  filter: blur(12px);
+  animation: overlayGlow 6s ease-in-out infinite;
+}
+
+@keyframes overlayGlow {
+  0%, 100% { opacity: 0.08; }
+  50% { opacity: 0.14; }
+}
+
+/* Futuristic panel styling for all overlay dialogs */
+#startScreen .card,
+#pauseScreen .card,
+#gameOver .card,
+#levelUp .card {
+  background: var(--panel-bg) !important;
+  border: 1px solid rgba(79, 252, 255, 0.22) !important;
+  box-shadow:
+    0 20px 55px rgba(0, 0, 0, 0.65),
+    0 0 0 1px rgba(255, 255, 255, 0.04) inset,
+    0 0 28px rgba(79, 252, 255, 0.10);
+  position: relative;
+  overflow: hidden;
+}
+
+#startScreen .card::before,
+#pauseScreen .card::before,
+#gameOver .card::before,
+#levelUp .card::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  background: linear-gradient(135deg, rgba(79,252,255,0.65), rgba(255,79,216,0.25), rgba(139,92,255,0.55));
+  opacity: 0.22;
+  filter: blur(18px);
+  pointer-events: none;
+}
+
+#startScreen .card::after,
+#pauseScreen .card::after,
+#gameOver .card::after,
+#levelUp .card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(700px 220px at 35% 0%, rgba(79, 252, 255, 0.16), rgba(0,0,0,0) 60%),
+    radial-gradient(600px 220px at 70% 0%, rgba(255, 79, 216, 0.10), rgba(0,0,0,0) 60%);
+  opacity: 0.9;
+}
+
+#startScreen .card-body,
+#pauseScreen .card-body,
+#gameOver .card-body,
+#levelUp .card-body {
+  position: relative;
+  z-index: 1;
+}
+
+/* Neon titles/icons */
+#startScreen h1,
+#pauseScreen h2,
+#gameOver h2,
+#levelUp h2 {
+  text-shadow:
+    0 0 14px rgba(79, 252, 255, 0.22),
+    0 0 28px rgba(255, 79, 216, 0.12);
+}
+
+#startScreen .bi,
+#pauseScreen .bi,
+#gameOver .bi,
+#levelUp .bi {
+  filter: drop-shadow(0 0 10px rgba(79, 252, 255, 0.18));
+}
+
+/* Futuristic buttons (still Bootstrap-compatible) */
+#startScreen .btn,
+#pauseScreen .btn,
+#gameOver .btn,
+#levelUp .btn {
+  border-radius: 14px;
+  letter-spacing: 0.3px;
+  box-shadow: 0 8px 18px rgba(0,0,0,0.45);
+}
+
+#startScreen .btn-danger,
+#pauseScreen .btn-success,
+#gameOver .btn-success {
+  background: linear-gradient(135deg, rgba(255, 79, 216, 0.92), rgba(79, 252, 255, 0.82)) !important;
+  border: 1px solid rgba(255,255,255,0.18) !important;
+}
+
+#startScreen .btn-danger:hover,
+#pauseScreen .btn-success:hover,
+#gameOver .btn-success:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.05);
 }
 
 /* HUD simple */
