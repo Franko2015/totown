@@ -208,6 +208,7 @@ html,body{ height:100%; margin:0; background:#071018; color:#eef0f2 }
   border: 1px solid var(--glass-border);
   outline: none;
   -webkit-appearance: none;
+  appearance: none;
   cursor: pointer;
 }
 
@@ -320,10 +321,23 @@ input[type="checkbox"]:checked::after{ transform:translateX(20px); background:#f
   border-color: rgba(255, 255, 255, 0.2);
 }
 
+.health-header{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  width:100%;
+}
+
+#playerName{
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+}
+
 .health-container {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  flex-direction: column;
+  gap: 4px;
   width: 100%;
   margin-top: 4px;
 }
@@ -367,8 +381,8 @@ input[type="checkbox"]:checked::after{ transform:translateX(20px); background:#f
 .health-container span:last-child {
   font-size: 12px;
   font-weight: 800;
-  min-width: 50px;
-  text-align: right;
+  width: 100%;
+  text-align: left;
   text-shadow: 0 0 10px currentColor;
 }
 

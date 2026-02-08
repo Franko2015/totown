@@ -30,10 +30,10 @@ export default class WaveSystem{
     const isBossWave = (this.wave % 10 === 0)
     if (isBossWave) {
       this.game._spawnBoss()
-      // Además del boss, spawnear enemigos rojos pequeños
-      const basicCount = Math.min(2 + Math.floor(this.wave * 0.8), 12)
-      for(let i=0;i<basicCount;i++){
-        this.game.spawnSystem.queueSpawn('basic')
+      // Además del boss, spawnear enemigos azules que disparan
+      const shooterCount = Math.min(2 + Math.floor(this.wave * 0.6), 8)
+      for(let i=0;i<shooterCount;i++){
+        this.game.spawnSystem.queueSpawn('shooter')
       }
       return
     }

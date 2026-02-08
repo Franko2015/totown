@@ -2,7 +2,7 @@ export default class Input{
   constructor(canvas){
     this.keys = {}
     this._pressed = {}
-    this.mouse = {x:0,y:0,down:false}
+    this.mouse = {x:0,y:0,down:false,rightDown:false}
     this.canvas = canvas
     // virtual sticks state
     this.stickLeft = {x:0,y:0,active:false}
@@ -25,8 +25,9 @@ export default class Input{
       this.mouse.y = e.clientY - rect.top
       // mapping to world coords is done by game.camera.screenToWorld when needed
     })
-    this.canvas.addEventListener('mousedown', e=>{ if(e.button===0) this.mouse.down=true })
-    this.canvas.addEventListener('mouseup', e=>{ if(e.button===0) this.mouse.down=false })
+    this.canvas.addEventListener('mousedown', e=>{ if(e.button===0) this.mouse.down=true; if(e.button===2) this.mouse.rightDown=true })
+    this.canvas.addEventListener('mouseup', e=>{ if(e.button===0) this.mouse.down=false; if(e.button===2) this.mouse.rightDown=false })
+    this.canvas.addEventListener('contextmenu', e=>{ e.preventDefault() })
 
     // touch controls for virtual joysticks
     const joyL = document.getElementById('joyLeft')

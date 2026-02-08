@@ -74,6 +74,8 @@ export default class Game {
     this.streakTimer = 0
     this.streakResetTime = 3.0 // seconds to reset streak if no kills
 
+    this.postBossTimer = 0
+
     // simple tile map / biomes
     this.tileSize = 160
     this.mapCols = Math.ceil(this.worldWidth / this.tileSize)
@@ -129,6 +131,11 @@ export default class Game {
     }
 
     this.time += dt
+
+    if (this.postBossTimer > 0) {
+      this.postBossTimer -= dt
+      if (this.postBossTimer < 0) this.postBossTimer = 0
+    }
     
     // Update screen shake
     if (this.shakeTimer > 0) {
@@ -176,8 +183,21 @@ export default class Game {
       for (let j = this.enemies.length - 1; j >= 0; j--) {
         const en = this.enemies[j]
         if (aabbIntersect(b, en)) {
+          // Si la bala es penetrante y ya atravesó a este enemigo, continuar
+          if (b.penetrating && b.piercedEnemies.has(en)) {
+            continue
+          }
+          
           en.takeDamage(b.damage)
-          b.alive = false
+          
+          // Si la bala no es penetrante, se destruye al impactar
+          if (!b.penetrating) {
+            b.alive = false
+          } else {
+            // Si es penetrante, marcar enemigo como atravesado
+            b.piercedEnemies.add(en)
+          }
+          
           if (!en.alive) {
             this.enemies.splice(j, 1)
             this.kills += 1
@@ -192,7 +212,11 @@ export default class Game {
             try{ this.particles.spawn(b.x + b.w/2, b.y + b.h/2, {count:6,color:'rgba(255,220,120,1)',size:2}) }catch(e){}
             try{ if(this.audio && this.audio.playEnemyHit) this.audio.playEnemyHit() }catch(e){}
           }
-          break
+          
+          // Si la bala no es penetrante, salir del loop de enemigos
+          if (!b.penetrating) {
+            break
+          }
         }
       }
       if (!b.alive) this.bullets.splice(i, 1)
@@ -216,7 +240,7 @@ export default class Game {
     for (let i = this.enemyBullets.length - 1; i >= 0; i--) {
       const eb = this.enemyBullets[i]
       if (aabbIntersect(eb, this.player)) {
-        if (!this.player.invulnerable) {
+        if (this.postBossTimer <= 0 && !this.player.invulnerable) {
           this.player.takeDamage(eb.damage)
           eb.alive = false
           if (this.player.hp <= 0) {
@@ -247,6 +271,8 @@ export default class Game {
             this._spawnRandomPickup(this.boss.x + this.boss.w/2, this.boss.y + this.boss.h/2)
             this._spawnRandomPickup(this.boss.x + this.boss.w/2, this.boss.y + this.boss.h/2)
             try{ this.particles.spawnExplosion(this.boss.x + this.boss.w/2, this.boss.y + this.boss.h/2, {count:50}) }catch(e){}
+
+            this.postBossTimer = 2.0
             this.boss = null
           }
           break
@@ -279,7 +305,7 @@ export default class Game {
     // enemy vs player
     for (const en of this.enemies) {
       if (aabbIntersect(en, this.player)) {
-        if (!this.player.invulnerable) {
+        if (this.postBossTimer <= 0 && !this.player.invulnerable) {
           this.player.takeDamage(en.contactDamage)
           if (this.player.hp <= 0) {
             this.gameOver()
@@ -291,7 +317,7 @@ export default class Game {
 
     // boss vs player
     if (this.boss && aabbIntersect(this.boss, this.player)) {
-      if (!this.player.invulnerable) {
+      if (this.postBossTimer <= 0 && !this.player.invulnerable) {
         this.player.takeDamage(this.boss.contactDamage)
         if (this.player.hp <= 0) {
           this.gameOver()
@@ -302,7 +328,7 @@ export default class Game {
 
     // miniboss vs player
     if (this.miniBoss && aabbIntersect(this.miniBoss, this.player)) {
-      if (!this.player.invulnerable) {
+      if (this.postBossTimer <= 0 && !this.player.invulnerable) {
         this.player.takeDamage(this.miniBoss.contactDamage)
         if (this.player.hp <= 0) {
           this.gameOver()
@@ -370,6 +396,14 @@ export default class Game {
       milestone = '⚡ VIENE MINIBOSS! ⚡'
       this.shakeStrength = 20
     } 
+    else if (this.level === 8) {
+      milestone = '🔥 FUERZA PENETRANTE DESBLOQUEADA! 🔥'
+      this.shakeStrength = 25
+      if (this.player && this.player.penetratingShotLevel === 0) {
+        this.player.penetratingShotLevel = 1
+        console.log('✅ Fuerza Penetrante desbloqueada!')
+      }
+    }
     else if (this.level === 10) {
       milestone = '💀 HA APARECIDO EL BOSS! 💀'
       this.shakeStrength = 30
@@ -693,20 +727,33 @@ render(){
     // Draw boss health bar if boss is alive
     this._drawBossHealthBar(ctx)
 
-    // draw dynamic reticle in screen space
+    // draw dynamic reticle in screen space - solo mira sin cursor
     try{
       const mx = this.input.mouse.x
       const my = this.input.mouse.y
       ctx.save()
-      // reticle outer glow
-      ctx.beginPath(); ctx.fillStyle='rgba(255,255,200,0.08)'; ctx.arc(mx,my,18,0,Math.PI*2); ctx.fill()
-      // reticle center
-      ctx.beginPath(); ctx.fillStyle='rgba(255,255,200,0.95)'; ctx.arc(mx,my,4,0,Math.PI*2); ctx.fill()
-      // small crosshair
-      ctx.strokeStyle = 'rgba(255,255,255,0.6)'
-      ctx.lineWidth = 1
-      ctx.beginPath(); ctx.moveTo(mx-10,my); ctx.lineTo(mx-4,my); ctx.moveTo(mx+4,my); ctx.lineTo(mx+10,my);
-      ctx.moveTo(mx,my-10); ctx.lineTo(mx,my-4); ctx.moveTo(mx,my+4); ctx.lineTo(mx,my+10); ctx.stroke()
+      
+      // Solo mostrar la mira (crosshair) si el juego está activo
+      if (this.isRunning && !this.paused) {
+        document.body.style.cursor = 'none'
+        
+        // reticle center
+        ctx.beginPath()
+        ctx.fillStyle = 'rgba(255, 255, 200, 0.95)'
+        ctx.arc(mx, my, 4, 0, Math.PI*2)
+        ctx.fill()
+        
+        // small crosshair
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)'
+        ctx.lineWidth = 2
+        ctx.beginPath()
+        ctx.moveTo(mx-10, my); ctx.lineTo(mx-4, my); ctx.moveTo(mx+4, my); ctx.lineTo(mx+10, my);
+        ctx.moveTo(mx, my-10); ctx.lineTo(mx, my-4); ctx.moveTo(mx, my+4); ctx.lineTo(mx, my+10); ctx.stroke()
+      } else {
+        // Si no está en juego, mostrar cursor normal
+        document.body.style.cursor = 'auto'
+      }
+      
       ctx.restore()
     }catch(e){}
 }
@@ -730,16 +777,21 @@ spawnEnemy(type, x, y){
 }
 
 _spawnBoss(){
-  if (this.boss) return // Only one boss at a time
-  const px = this.player.x + this.player.w / 2
-  const py = this.player.y + this.player.h / 2
-  const angle = Math.random() * Math.PI * 2
-  const distance = 500
-  const x = px + Math.cos(angle) * distance
-  const y = py + Math.sin(angle) * distance
-  this.bossSpawnCount += 1
-  this.boss = new Boss(this, x, y, { appearance: this.bossSpawnCount })
-}
+    if (this.boss) return // Only one boss at a time
+    const px = this.player.x + this.player.w / 2
+    const py = this.player.y + this.player.h / 2
+    const angle = Math.random() * Math.PI * 2
+    const distance = 500
+    const x = px + Math.cos(angle) * distance
+    const y = py + Math.sin(angle) * distance
+    this.bossSpawnCount += 1
+    this.boss = new Boss(this, x, y, { appearance: this.bossSpawnCount })
+    
+    // Mostrar banner de aparición del boss
+    this.milestoneMessage = '¡CARLITOS TRUM se acerca a Tibocs!'
+    this.milestoneTimer = 3.0
+    this.shakeStrength = 35
+  }
 
 _spawnMiniBoss(){
   if (this.miniBoss) return // Only one miniboss at a time
@@ -825,18 +877,18 @@ _drawScreenOverlay(ctx){
     ctx.shadowBlur = 0
   }
   
-  // Draw kill streak - top right corner
+  // Draw kill streak - esquina inferior derecha
   if (this.killStreak > 1) {
     ctx.fillStyle = 'rgba(255, 100, 100, 0.95)'
     ctx.font = 'bold 20px Arial'
     ctx.textAlign = 'right'
-    ctx.textBaseline = 'top'
+    ctx.textBaseline = 'bottom'
     ctx.shadowColor = 'rgba(255, 50, 50, 0.8)'
     ctx.shadowBlur = 10
-    ctx.fillText(`🔥 STREAK: ${this.killStreak}`, this.width - 10, 10)
+    ctx.fillText(`🔥 STREAK: ${this.killStreak}`, this.width - 10, this.height - 10)
     ctx.shadowBlur = 0
   }
-    // Draw milestone message if active
+  // Draw milestone message if active
   if (this.milestoneTimer > 0) {
     const alpha = Math.max(0, Math.min(1, this.milestoneTimer > 1.5 ? 1 : this.milestoneTimer - 0.5))
     ctx.save()
@@ -861,7 +913,7 @@ _drawBossHealthBar(ctx){
   const barWidth = this.width * 0.6
   const barHeight = 30
   const barX = (this.width - barWidth) / 2
-  const barY = 10
+  const barY = this.height - 50 // Mover a parte inferior central
   const pct = Math.max(0, this.boss.hp / this.boss.maxHp)
   
   // Background
@@ -882,31 +934,28 @@ _drawBossHealthBar(ctx){
 
 gameOver(){
   this.stop()
-    const go = document.getElementById('gameOver')
-    if(go){ go.classList.add('show'); go.classList.remove('hide') }
-    localStorage.clear() // Clear save data on game over
+  const go = document.getElementById('gameOver')
+  if(go){ go.classList.add('show'); go.classList.remove('hide') }
+  localStorage.clear() // Clear save data on game over
   document.getElementById('finalScore').textContent = this.kills
   if (this.kills > this.best) {
     this.best = this.kills
     localStorage.setItem('bestScore', String(this.best));
     localStorage.setItem('bestLevel', String(this.level));
   }
+  
+  // Guardar en leaderboard si está disponible la función
+  if (window.saveLeaderboardRecord) {
+    const teamName = prompt('🏆 ¡Nuevo récord! 🏆\n\nIngresa el nombre de tu equipo:');
+    if (teamName && teamName.trim()) {
+      window.saveLeaderboardRecord(teamName.trim(), this.kills * 10);
+    }
+  }
+  
+  // Restaurar cursor del mouse
+  document.body.style.cursor = 'auto'
   // play game over audio if available
   try { if (this.audio) this.audio.playGameOver() } catch (e) { }
-}
-
-_updateHUD(){
-  document.getElementById('wave').textContent = `Oleada: ${this.waveSystem.wave}`
-  document.getElementById('score').textContent = `Puntos: ${this.kills}`
-  const lvlEl = document.getElementById('level')
-  if (lvlEl) lvlEl.textContent = `Nivel: ${this.level}`
-  const xpEl = document.getElementById('xp')
-  if (xpEl) xpEl.textContent = `XP: ${this.xp}/${this.xpToNext}`
-  const lifeEl = document.getElementById('lives')
-  if (this.player) {
-    const pct = Math.max(0, this.player.hp / this.player.maxHp) * 100
-    lifeEl.innerHTML = `<i style="width:${pct}%"></i>`
-  }
 }
 
   _init(){
@@ -1053,6 +1102,7 @@ _updateHUD(){
     const skillPointsEl = document.getElementById('skillPoints')
     const healthBarEl = document.getElementById('healthBar')
     const healthTextEl = document.getElementById('healthText')
+    const playerNameEl = document.getElementById('playerName')
     
     if (waveEl) waveEl.innerHTML = this.waveSystem.wave
     if (scoreEl) scoreEl.innerHTML = this.kills * 10
@@ -1071,10 +1121,11 @@ _updateHUD(){
       }
     } catch (e) {}
     
-    // Actualizar barra de vida
+    // Actualizar barra de vida con nombre del jugador
     if (this.player && healthBarEl && healthTextEl) {
       const healthPercent = (this.player.hp / this.player.maxHp) * 100
       healthBarEl.style.width = `${healthPercent}%`
+      if (playerNameEl) playerNameEl.innerHTML = 'Tibocs'
       healthTextEl.innerHTML = `${Math.floor(this.player.hp)}/${Math.floor(this.player.maxHp)}`
       
       // Cambiar color de la barra de vida según la salud

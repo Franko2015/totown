@@ -194,7 +194,7 @@ export default class Boss extends Entity {
     ctx.font = 'bold 12px Arial'
     ctx.textAlign = 'center'
     ctx.textBaseline = 'bottom'
-    ctx.fillText(`BOSS x${this.appearance}`, cx, this.y - 25)
+    ctx.fillText(`CARLITOS TRUM x${this.appearance}`, cx, this.y - 25)
 
     ctx.restore()
   }

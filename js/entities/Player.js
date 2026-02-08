@@ -10,7 +10,8 @@ export default class Player extends Entity {
       defense: this.defense,
       dualShotLevel: this.dualShotLevel,
       tripleShotLevel: this.tripleShotLevel,
-      xp2xActive: this.xp2xActive
+      xp2xActive: this.xp2xActive,
+      penetratingShotLevel: this.penetratingShotLevel
     }
   }
 
@@ -24,6 +25,7 @@ export default class Player extends Entity {
     this.dualShotLevel = data.dualShotLevel ?? 0
     this.tripleShotLevel = data.tripleShotLevel ?? 0
     this.xp2xActive = data.xp2xActive ?? false
+    this.penetratingShotLevel = data.penetratingShotLevel ?? 0
   }
 
   constructor(game, x, y) {
@@ -39,10 +41,14 @@ export default class Player extends Entity {
     this.defense = 0
     this.dualShotLevel = 0
     this.tripleShotLevel = 0
+    this.penetratingShotLevel = 0
     this.hitFlash = 0
     // Bonifications
     this.xp2xActive = false
     this.xp2xTimer = 0
+
+    this.strongShotCharge = 0
+    this.strongShotReady = false
   }
 
   update(dt) {
@@ -71,6 +77,18 @@ export default class Player extends Entity {
     this.x = Math.max(0, Math.min(this.x, ww - this.w))
     this.y = Math.max(0, Math.min(this.y, wh - this.h))
 
+    if (input.mouse && input.mouse.rightDown) {
+      if (!this.strongShotReady) {
+        this.strongShotCharge += dt
+        if (this.strongShotCharge >= 2.0) {
+          this.strongShotReady = true
+          this.strongShotCharge = 2.0
+        }
+      }
+    } else {
+      if (!this.strongShotReady) this.strongShotCharge = 0
+    }
+
     // shooting
     this._shootTimer -= dt
     // determine aim either from mouse (desktop) or right stick (mobile)
@@ -92,13 +110,18 @@ export default class Player extends Entity {
       } catch (e) { aimWorld = null }
     }
 
-    if (aimWorld && this.game.input.mouse.down && this._shootTimer <= 0) {
+    const noAttack = (this.game && this.game.postBossTimer && this.game.postBossTimer > 0)
+    if (!noAttack && aimWorld && this.game.input.mouse.down && this._shootTimer <= 0) {
       const dirx = aimWorld.x - (this.x + this.w / 2)
       const diry = aimWorld.y - (this.y + this.h / 2)
       const norm = Math.hypot(dirx, diry) || 1
       const speed = 900
       const vx = (dirx / norm) * speed
       const vy = (diry / norm) * speed
+
+      const isStrong = this.strongShotReady
+      const dmg = isStrong ? (this.damage * 2) : this.damage
+      const bulletSize = isStrong ? 18 : 12
 
       // Sistema de cañones:
       // - Sin mejoras: 1 bala al centro
@@ -107,7 +130,11 @@ export default class Player extends Entity {
 
       if (this.dualShotLevel === 0) {
         // Sin mejoras: 1 bala al centro
-        this.game.spawnBullet(this.x + this.w / 2, this.y + this.h / 2, vx, vy, { damage: this.damage })
+        this.game.spawnBullet(this.x + this.w / 2, this.y + this.h / 2, vx, vy, { 
+          damage: dmg,
+          penetrating: this.penetratingShotLevel >= 1,
+          size: bulletSize
+        })
       } else {
         // Doble Cañón activo: siempre 2 balas + spread variable según nivel
         const ang = Math.atan2(diry, dirx)
@@ -117,17 +144,34 @@ export default class Player extends Entity {
 
         // Primera bala (derecha del ángulo)
         const a1 = ang + spread
-        this.game.spawnBullet(this.x + this.w / 2, this.y + this.h / 2, Math.cos(a1) * speed, Math.sin(a1) * speed, { damage: this.damage })
+        this.game.spawnBullet(this.x + this.w / 2, this.y + this.h / 2, Math.cos(a1) * speed, Math.sin(a1) * speed, { 
+          damage: dmg,
+          penetrating: this.penetratingShotLevel >= 1,
+          size: bulletSize
+        })
 
         // Segunda bala (izquierda del ángulo)
         const a2 = ang - spread
-        this.game.spawnBullet(this.x + this.w / 2, this.y + this.h / 2, Math.cos(a2) * speed, Math.sin(a2) * speed, { damage: this.damage })
+        this.game.spawnBullet(this.x + this.w / 2, this.y + this.h / 2, Math.cos(a2) * speed, Math.sin(a2) * speed, { 
+          damage: dmg,
+          penetrating: this.penetratingShotLevel >= 1,
+          size: bulletSize
+        })
 
         // Triple Cañón: suma 1 bala extra al centro (total: 3 balas)
         // Solo se desbloquea si Doble Cañón está en nivel 3
         if (this.tripleShotLevel >= 1 && this.dualShotLevel >= 3) {
-          this.game.spawnBullet(this.x + this.w / 2, this.y + this.h / 2, vx, vy, { damage: this.damage })
+          this.game.spawnBullet(this.x + this.w / 2, this.y + this.h / 2, vx, vy, { 
+            damage: dmg,
+            penetrating: this.penetratingShotLevel >= 1,
+            size: bulletSize
+          })
         }
+      }
+
+      if (isStrong) {
+        this.strongShotReady = false
+        this.strongShotCharge = 0
       }
 
       this._shootTimer = this.shootCooldown

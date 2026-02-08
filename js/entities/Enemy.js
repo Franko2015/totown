@@ -16,6 +16,11 @@ export default class Enemy extends Entity{
       this.maxHp = Math.ceil(180 * levelMultiplier)
       this.hp = this.maxHp
       this.contactDamage = 40
+    } else if(type==='shooter'){
+      this.speed = 100
+      this.maxHp = Math.ceil(50 * levelMultiplier)
+      this.hp = this.maxHp
+      this.contactDamage = 25
     } else {
       this.speed = 120
       this.maxHp = Math.ceil(60 * levelMultiplier)
@@ -49,7 +54,7 @@ export default class Enemy extends Entity{
     if (this.hitFlash > 0) this.hitFlash -= dt
 
     // Tank shooting
-    if (this.type === 'tank') {
+    if (this.type === 'tank' || this.type === 'shooter') {
       this.shootTimer -= dt
       if (this.shootTimer <= 0) {
         this._shoot(cx, cy, ex, ey)
@@ -108,6 +113,10 @@ export default class Enemy extends Entity{
       fill = '#7b9cff'
       glow = 'rgba(120,160,255,0.35)'
       scale = 1.25
+    } else if (this.type === 'shooter') {
+      fill = '#4dabf7'
+      glow = 'rgba(77,171,247,0.35)'
+      scale = 1.0
     }
 
     if (flash > 0) {
@@ -148,6 +157,26 @@ export default class Enemy extends Entity{
       ctx.fill()
       ctx.fillStyle = 'rgba(15, 15, 18, 0.95)'
       ctx.fillRect(s * 0.25, -5, s * 1.0, 10)
+    } else if (this.type === 'shooter') {
+      // Dibujo de enemigo azul que dispara
+      const s = r * 0.9 * scale
+      ctx.beginPath()
+      ctx.moveTo(s * 1.1, 0)
+      ctx.lineTo(-s * 0.8, s * 0.6)
+      ctx.lineTo(-s * 0.8, s * 0.3)
+      ctx.lineTo(-s * 1.0, 0)
+      ctx.lineTo(-s * 0.8, -s * 0.3)
+      ctx.lineTo(-s * 0.8, -s * 0.6)
+      ctx.lineTo(s * 1.1, 0)
+      ctx.closePath()
+      ctx.fill()
+      ctx.stroke()
+      ctx.shadowBlur = 0
+      // Cañón
+      ctx.fillStyle = 'rgba(30, 30, 40, 0.75)'
+      ctx.fillRect(-s * 0.3, -s * 0.2, s * 0.6, s * 0.4)
+      ctx.fillStyle = 'rgba(15, 15, 18, 0.95)'
+      ctx.fillRect(-s * 0.1, -s * 0.3, s * 0.2, s * 0.6)
     } else {
       ctx.beginPath()
       ctx.moveTo(r * 1.05, 0)

@@ -7,6 +7,20 @@ const ctx = canvas.getContext('2d')
 const audio = new AudioManager()
 const game = new Game(canvas, ctx, audio)
 
+const AUDIO_SETTINGS_KEY = 'tibocsAudioSettings'
+
+function loadAudioSettings(){
+  try {
+    const raw = localStorage.getItem(AUDIO_SETTINGS_KEY)
+    if (!raw) return null
+    return JSON.parse(raw)
+  } catch (e) { return null }
+}
+
+function saveAudioSettings(settings){
+  try { localStorage.setItem(AUDIO_SETTINGS_KEY, JSON.stringify(settings)) } catch (e) {}
+}
+
 // handle resize to make canvas fullscreen
 function resizeCanvas() {
   canvas.width = window.innerWidth
@@ -17,6 +31,8 @@ window.addEventListener('resize', resizeCanvas)
 resizeCanvas()
 
 function _bindUI() {
+  const savedAudio = loadAudioSettings()
+
   // Verificar si hay partida guardada y mostrar/ocultar botones correspondientes
   const hasSave = localStorage.getItem('shooterGameSave')
   const continueBtnEl = document.getElementById('continueBtn')
@@ -104,18 +120,42 @@ function _bindUI() {
   const volumeMusic = document.getElementById('volumeMusic')
   const volumeMusicValue = document.getElementById('volumeMusicValue')
   if (volumeMusic && volumeMusicValue) {
+    try {
+      if (savedAudio && typeof savedAudio.musicVolume === 'number') {
+        volumeMusic.value = savedAudio.musicVolume
+        if (audio && audio.setMusicVolume) audio.setMusicVolume(savedAudio.musicVolume)
+        volumeMusicValue.textContent = Math.round(savedAudio.musicVolume * 100) + '%'
+      }
+    } catch (e) { }
     volumeMusic.addEventListener('input', (e) => {
       const value = Math.round(e.target.value * 100)
       volumeMusicValue.textContent = value + '%'
+      try {
+        const s = loadAudioSettings() || {}
+        s.musicVolume = Number(e.target.value)
+        saveAudioSettings(s)
+      } catch (err) { }
     })
   }
 
   const volumeSfx = document.getElementById('volumeSfx')
   const volumeSfxValue = document.getElementById('volumeSfxValue')
   if (volumeSfx && volumeSfxValue) {
+    try {
+      if (savedAudio && typeof savedAudio.sfxVolume === 'number') {
+        volumeSfx.value = savedAudio.sfxVolume
+        if (audio && audio.setSfxVolume) audio.setSfxVolume(savedAudio.sfxVolume)
+        volumeSfxValue.textContent = Math.round(savedAudio.sfxVolume * 100) + '%'
+      }
+    } catch (e) { }
     volumeSfx.addEventListener('input', (e) => {
       const value = Math.round(e.target.value * 100)
       volumeSfxValue.textContent = value + '%'
+      try {
+        const s = loadAudioSettings() || {}
+        s.sfxVolume = Number(e.target.value)
+        saveAudioSettings(s)
+      } catch (err) { }
     })
   }
 
@@ -166,11 +206,43 @@ function _bindUI() {
   // start-screen audio toggles
   try {
     const chkMusic = document.getElementById('chkMusic')
-    if (chkMusic) chkMusic.addEventListener('change', e => { try { if (audio) audio.setMusicVolume(e.currentTarget.checked ? 0.6 : 0) } catch (err) { } })
+    if (chkMusic) {
+      try {
+        if (savedAudio && typeof savedAudio.musicEnabled === 'boolean') {
+          chkMusic.checked = savedAudio.musicEnabled
+          if (audio) audio.setMusicVolume(savedAudio.musicEnabled ? (savedAudio.musicVolume ?? 0.6) : 0)
+        }
+      } catch (e) { }
+      chkMusic.addEventListener('change', e => {
+        try {
+          const s = loadAudioSettings() || {}
+          s.musicEnabled = !!e.currentTarget.checked
+          saveAudioSettings(s)
+          if (audio) audio.setMusicVolume(e.currentTarget.checked ? (s.musicVolume ?? 0.6) : 0)
+        } catch (err) { }
+      })
+    }
     const map = [['chkShot', 'shot'], ['chkEnemyHit', 'enemyHit'], ['chkEnemyDie', 'enemyDie'], ['chkPlayerHurt', 'playerHurt'], ['chkLevelUp', 'levelUp'], ['chkStartSound', 'start']]
     map.forEach(([id, key]) => {
       const el = document.getElementById(id)
-      if (el) el.addEventListener('change', (ev) => { try { if (audio) audio.setEnabled(key, ev.currentTarget.checked) } catch (err) { } })
+      if (el) {
+        try {
+          const enabled = savedAudio && savedAudio.enabled ? savedAudio.enabled[key] : undefined
+          if (typeof enabled === 'boolean') {
+            el.checked = enabled
+            if (audio) audio.setEnabled(key, enabled)
+          }
+        } catch (e) { }
+        el.addEventListener('change', (ev) => {
+          try {
+            const s = loadAudioSettings() || {}
+            if (!s.enabled) s.enabled = {}
+            s.enabled[key] = !!ev.currentTarget.checked
+            saveAudioSettings(s)
+            if (audio) audio.setEnabled(key, ev.currentTarget.checked)
+          } catch (err) { }
+        })
+      }
     })
   } catch (e) { }
 }
