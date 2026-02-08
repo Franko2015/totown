@@ -240,7 +240,10 @@ export default class Game {
             this.kills += 20
             this.killStreak += 5  // 5x multiplier for boss kill
             this.streakTimer = this.streakResetTime
-            this.addXp(100)
+            // XP suficiente para subir de nivel: lo necesario para el siguiente nivel + 10%
+            const xpForNextLevel = this.xpToNext - this.xp
+            const bonusXp = Math.ceil(xpForNextLevel * 1.1)
+            this.addXp(Math.max(100, bonusXp))
             this._spawnRandomPickup(this.boss.x + this.boss.w/2, this.boss.y + this.boss.h/2)
             this._spawnRandomPickup(this.boss.x + this.boss.w/2, this.boss.y + this.boss.h/2)
             try{ this.particles.spawnExplosion(this.boss.x + this.boss.w/2, this.boss.y + this.boss.h/2, {count:50}) }catch(e){}
@@ -881,10 +884,12 @@ gameOver(){
   this.stop()
     const go = document.getElementById('gameOver')
     if(go){ go.classList.add('show'); go.classList.remove('hide') }
+    localStorage.clear() // Clear save data on game over
   document.getElementById('finalScore').textContent = this.kills
   if (this.kills > this.best) {
     this.best = this.kills
-    localStorage.setItem('bestScore', String(this.best))
+    localStorage.setItem('bestScore', String(this.best));
+    localStorage.setItem('bestLevel', String(this.level));
   }
   // play game over audio if available
   try { if (this.audio) this.audio.playGameOver() } catch (e) { }
@@ -939,6 +944,7 @@ _updateHUD(){
       // basic counters/stats (valores por defecto)
       this.kills = 0
       this.wave = 0
+      this.waveSystem.wave = 0
       this.isRunning = false
       this.paused = false
       this.xp = 0
@@ -1048,7 +1054,7 @@ _updateHUD(){
     const healthBarEl = document.getElementById('healthBar')
     const healthTextEl = document.getElementById('healthText')
     
-    if (waveEl) waveEl.innerHTML = this.wave
+    if (waveEl) waveEl.innerHTML = this.waveSystem.wave
     if (scoreEl) scoreEl.innerHTML = this.kills * 10
     if (levelEl) levelEl.innerHTML = this.level
     if (xpEl) xpEl.innerHTML = this.xp
@@ -1112,6 +1118,7 @@ _updateHUD(){
       this.xp = this.saveData.xp
       this.xpToNext = this.saveData.xpToNext
       this.wave = this.saveData.wave
+      this.waveSystem.wave = this.saveData.wave
       this.kills = this.saveData.kills
       this.availableSkillPoints = this.saveData.availableSkillPoints
       this.bossSpawnCount = this.saveData.bossSpawnCount ?? Math.floor((this.wave || 0) / 10)

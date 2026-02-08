@@ -6,18 +6,29 @@ export default class Boss extends Entity {
     this.appearance = Math.max(1, opts.appearance ?? 1)
     const tier = this.appearance
 
+    // Intentar cargar imagen PNG si existe
+    this.image = new Image()
+    this.imageLoaded = false
+    this.image.src = 'img/boss.png'
+    this.image.onload = () => {
+      this.imageLoaded = true
+    }
+    this.image.onerror = () => {
+      this.imageLoaded = false
+    }
+
     this.speed = 100 + (tier - 1) * 8
     const tierHpMultiplier = Math.pow(1.35, Math.max(0, tier - 1))
     const levelHpMultiplier = Math.pow(1.05, Math.max(0, game.level - 1))
     this.maxHp = Math.ceil(2600 * tierHpMultiplier * levelHpMultiplier)
     this.hp = this.maxHp
-    this.contactDamage = 45 + (tier - 1) * 6
+    this.contactDamage = 100
     this.alive = true
     this.shootTimer = 0
     this.shootInterval = Math.max(0.35, 0.8 - (tier - 1) * 0.05)
     this.actionTimer = 0
 
-    this.bulletDamage = 26 + (tier - 1) * 4
+    this.bulletDamage = 60
     this.bulletCount = Math.min(9, 5 + (tier - 1))
     
     // Shield system for waves 20+
@@ -120,39 +131,44 @@ export default class Boss extends Entity {
       ctx.stroke()
     }
 
-    // Draw boss body
-    const cx = this.x + this.w / 2
-    const cy = this.y + this.h / 2
-    
-    // Main body with gradient
-    const bodyGradient = ctx.createRadialGradient(cx, cy, 0, cx, cy, this.w / 2)
-    bodyGradient.addColorStop(0, '#FF6666')
-    bodyGradient.addColorStop(1, '#CC3333')
-    
-    ctx.fillStyle = bodyGradient
-    ctx.beginPath()
-    ctx.arc(cx, cy, this.w / 2, 0, Math.PI * 2)
-    ctx.fill()
-    
-    // Inner detail
-    ctx.fillStyle = '#AA2222'
-    ctx.beginPath()
-    ctx.arc(cx, cy, this.w / 3, 0, Math.PI * 2)
-    ctx.fill()
-    
-    // Boss crown spikes
-    ctx.strokeStyle = '#FF6666'
-    ctx.lineWidth = 3
-    for (let i = 0; i < 8; i++) {
-      const angle = (Math.PI * 2 * i) / 8
-      const x1 = cx + Math.cos(angle) * (this.w / 2)
-      const y1 = cy + Math.sin(angle) * (this.h / 2)
-      const x2 = cx + Math.cos(angle) * (this.w / 2 + 8)
-      const y2 = cy + Math.sin(angle) * (this.h / 2 + 8)
+    // Usar imagen PNG si está cargada, sino dibujo actual
+    if (this.imageLoaded) {
+      ctx.drawImage(this.image, this.x, this.y, this.w, this.h)
+    } else {
+      // Draw boss body (dibujo original)
+      const cx = this.x + this.w / 2
+      const cy = this.y + this.h / 2
+      
+      // Main body with gradient
+      const bodyGradient = ctx.createRadialGradient(cx, cy, 0, cx, cy, this.w / 2)
+      bodyGradient.addColorStop(0, '#FF6666')
+      bodyGradient.addColorStop(1, '#CC3333')
+      
+      ctx.fillStyle = bodyGradient
       ctx.beginPath()
-      ctx.moveTo(x1, y1)
-      ctx.lineTo(x2, y2)
-      ctx.stroke()
+      ctx.arc(cx, cy, this.w / 2, 0, Math.PI * 2)
+      ctx.fill()
+      
+      // Inner detail
+      ctx.fillStyle = '#AA2222'
+      ctx.beginPath()
+      ctx.arc(cx, cy, this.w / 3, 0, Math.PI * 2)
+      ctx.fill()
+      
+      // Boss crown spikes
+      ctx.strokeStyle = '#FF6666'
+      ctx.lineWidth = 3
+      for (let i = 0; i < 8; i++) {
+        const angle = (Math.PI * 2 * i) / 8
+        const x1 = cx + Math.cos(angle) * (this.w / 2)
+        const y1 = cy + Math.sin(angle) * (this.h / 2)
+        const x2 = cx + Math.cos(angle) * (this.w / 2 + 8)
+        const y2 = cy + Math.sin(angle) * (this.h / 2 + 8)
+        ctx.beginPath()
+        ctx.moveTo(x1, y1)
+        ctx.lineTo(x2, y2)
+        ctx.stroke()
+      }
     }
 
     // HP bar
@@ -172,6 +188,8 @@ export default class Boss extends Entity {
     }
 
     // Boss label
+    const cx = this.x + this.w / 2
+    const cy = this.y + this.h / 2
     ctx.fillStyle = '#FFF'
     ctx.font = 'bold 12px Arial'
     ctx.textAlign = 'center'
@@ -200,6 +218,8 @@ export default class Boss extends Entity {
     
     if (this.hp <= 0) {
       this.alive = false
+      this.player?.addScore(5000 * this.appearance) // Bonus score for defeating boss
+      this.game.particles.spawnExplosion(this.x + this.w / 2, this.y + this.h / 2, {count:50})
     }
   }
 }
