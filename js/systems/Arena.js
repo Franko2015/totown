@@ -7,12 +7,17 @@ export const THEMES = {
   financiero: { seed: 44, floor: '#0f0f17', floor2: '#1a1a2c', grid: 'rgba(255,215,100,0.07)', accent: '#ffd166', ob: '#232338', obTop: '#3a3a5a', style: 'pillar', deco: 'marble', obstacles: 12 },
   torre: { seed: 55, floor: '#160b0d', floor2: '#2a1016', grid: 'rgba(255,70,70,0.08)', accent: '#ff4d4d', ob: '#3a2a10', obTop: '#a8862e', style: 'gold', deco: 'carpet', obstacles: 8 },
   arena: { seed: 66, floor: '#090e1a', floor2: '#101a30', grid: 'rgba(79,195,247,0.08)', accent: '#4fc3f7', ob: '#1a2440', obTop: '#2c3c66', style: 'pillar', deco: 'hex', obstacles: 10 },
+  obras: { seed: 77, floor: '#15130b', floor2: '#2b2510', grid: 'rgba(255,204,0,0.07)', accent: '#ffcc00', ob: '#3a3420', obTop: '#ffcc00', style: 'beam', deco: 'site', obstacles: 10 },
+  barrio: { seed: 88, floor: '#170d12', floor2: '#2c1420', grid: 'rgba(255,120,160,0.07)', accent: '#ff7aa8', ob: '#3a2030', obTop: '#ff9f6b', style: 'house', deco: 'roofs', obstacles: 13 },
+  puerto: { seed: 99, floor: '#08121a', floor2: '#0d2433', grid: 'rgba(90,169,255,0.08)', accent: '#5aa9ff', ob: '#1d3346', obTop: '#e0573a', style: 'container', deco: 'docks', obstacles: 11 },
+  metro: { seed: 111, floor: '#100f0f', floor2: '#221c1a', grid: 'rgba(255,106,61,0.07)', accent: '#ff6a3d', ob: '#2c2624', obTop: '#c9b8a6', style: 'pillar', deco: 'rails', obstacles: 9 },
+  datos: { seed: 122, floor: '#050b10', floor2: '#0a1a24', grid: 'rgba(125,249,255,0.09)', accent: '#7df9ff', ob: '#0f2230', obTop: '#7df9ff', style: 'server', deco: 'circuit', obstacles: 12 },
 }
 
-export function buildArena(game, themeName, reserved = []) {
+export function buildArena(game, themeName, reserved = [], seedOverride = null) {
   const theme = THEMES[themeName] || THEMES.arena
   const W = game.world.w, H = game.world.h
-  const rng = mulberry32(theme.seed * 7919 + 13)
+  const rng = mulberry32((seedOverride ?? theme.seed) * 7919 + 13)
   const R = (a, b) => a + rng() * (b - a)
 
   const c = document.createElement('canvas')
@@ -109,6 +114,72 @@ export function buildArena(game, themeName, reserved = []) {
       for (let py = 40; py < H; py += 120) { x.beginPath(); x.moveTo(W / 2, py); x.lineTo(W / 2 + 30, py + 40); x.lineTo(W / 2, py + 80); x.lineTo(W / 2 - 30, py + 40); x.fill() }
       break
     }
+    case 'site':
+      x.fillStyle = 'rgba(0,0,0,0.25)'
+      for (let i = 0; i < 26; i++) { x.beginPath(); x.ellipse(R(0, W), R(0, H), R(40, 140), R(20, 70), R(0, TAU), 0, TAU); x.fill() }
+      x.fillStyle = 'rgba(255,204,0,0.10)'
+      for (let i = 0; i < 6; i++) {
+        const sx = R(0, W - 300), sy = R(0, H - 40)
+        x.save(); x.translate(sx, sy)
+        for (let k = 0; k < 300; k += 30) { x.beginPath(); x.moveTo(k, 0); x.lineTo(k + 15, 0); x.lineTo(k + 5, 30); x.lineTo(k - 10, 30); x.fill() }
+        x.restore()
+      }
+      x.strokeStyle = 'rgba(255,255,255,0.05)'
+      x.lineWidth = 2
+      for (let i = 0; i < 40; i++) { const px = R(0, W), py = R(0, H); x.beginPath(); x.moveTo(px, py); x.lineTo(px + R(-60, 60), py + R(-60, 60)); x.stroke() }
+      break
+    case 'roofs': {
+      const cols = ['rgba(255,122,168,0.10)', 'rgba(255,159,107,0.10)', 'rgba(122,215,255,0.08)', 'rgba(255,209,102,0.09)']
+      for (let i = 0; i < 70; i++) {
+        x.fillStyle = cols[i % cols.length]
+        const w = R(60, 160), h = R(50, 120)
+        x.fillRect(R(0, W), R(0, H), w, h)
+      }
+      x.strokeStyle = 'rgba(0,0,0,0.35)'
+      x.lineWidth = 10
+      for (let i = 0; i < 8; i++) { x.beginPath(); const py = R(0, H); x.moveTo(0, py); x.bezierCurveTo(W * 0.3, py + R(-200, 200), W * 0.7, py + R(-200, 200), W, py + R(-100, 100)); x.stroke() }
+      break
+    }
+    case 'docks': {
+      x.fillStyle = 'rgba(20,80,140,0.35)'
+      x.fillRect(0, 0, W, 170)
+      x.fillRect(0, H - 170, W, 170)
+      x.strokeStyle = 'rgba(120,200,255,0.12)'
+      x.lineWidth = 2
+      for (let i = 0; i < 50; i++) { const px = R(0, W), py = R(0, 1) < 0.5 ? R(10, 160) : R(H - 160, H - 10); x.beginPath(); x.moveTo(px, py); x.quadraticCurveTo(px + 20, py - 6, px + 40, py); x.stroke() }
+      x.strokeStyle = 'rgba(255,255,255,0.04)'
+      x.lineWidth = 1
+      for (let py = 170; py < H - 170; py += 24) { x.beginPath(); x.moveTo(0, py); x.lineTo(W, py); x.stroke() }
+      x.fillStyle = 'rgba(224,87,58,0.12)'
+      for (let i = 0; i < 12; i++) x.fillRect(R(0, W), R(200, H - 260), R(80, 140), 34)
+      break
+    }
+    case 'rails':
+      for (let k = 0; k < 4; k++) {
+        const py = H * (0.2 + k * 0.2)
+        x.fillStyle = 'rgba(0,0,0,0.35)'
+        x.fillRect(0, py - 40, W, 80)
+        x.fillStyle = 'rgba(201,184,166,0.12)'
+        for (let px = 0; px < W; px += 34) x.fillRect(px, py - 34, 12, 68)
+        x.fillStyle = 'rgba(201,184,166,0.3)'
+        x.fillRect(0, py - 22, W, 4)
+        x.fillRect(0, py + 18, W, 4)
+      }
+      x.fillStyle = 'rgba(255,255,255,0.03)'
+      for (let py = 0; py < H; py += 40) for (let px = (py / 40) % 2 ? 20 : 0; px < W; px += 40) x.fillRect(px, py, 20, 20)
+      break
+    case 'circuit':
+      x.strokeStyle = 'rgba(125,249,255,0.10)'
+      x.lineWidth = 3
+      for (let i = 0; i < 60; i++) {
+        let px = Math.round(R(0, W) / 40) * 40, py = Math.round(R(0, H) / 40) * 40
+        x.beginPath(); x.moveTo(px, py)
+        for (let k = 0; k < 4; k++) { if (rng() < 0.5) px += Math.round(R(-4, 4)) * 40; else py += Math.round(R(-4, 4)) * 40; x.lineTo(px, py) }
+        x.stroke()
+        x.fillStyle = 'rgba(125,249,255,0.25)'
+        x.fillRect(px - 4, py - 4, 8, 8)
+      }
+      break
     case 'hex':
       x.strokeStyle = 'rgba(79,195,247,0.07)'
       x.lineWidth = 2
@@ -189,6 +260,49 @@ export function drawObstacle(ctx, o, theme, t) {
       circle(ctx, 0, 0, r * 0.75); ctx.stroke()
       ctx.fillStyle = 'rgba(0,229,192,0.25)'
       circle(ctx, 0, 0, r * 0.4); ctx.fill()
+      break
+    case 'beam':
+      ctx.rotate(o.seed * TAU)
+      ctx.fillRect(-r * 1.2, -r * 0.45, r * 2.4, r * 0.9)
+      ctx.fillStyle = theme.obTop
+      for (let k = -1; k <= 1; k++) ctx.fillRect(k * r * 0.7 - 6, -r * 0.45, 12, r * 0.9)
+      ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 3
+      ctx.strokeRect(-r * 1.2, -r * 0.45, r * 2.4, r * 0.9)
+      break
+    case 'house': {
+      const cols = ['#ff7aa8', '#ff9f6b', '#7ad7ff', '#ffd166', '#a0f0a0']
+      ctx.fillStyle = cols[Math.floor(o.seed * cols.length)]
+      ctx.globalAlpha = 0.85
+      roundRect(ctx, -r * 0.9, -r * 0.9, r * 1.8, r * 1.8, 6); ctx.fill()
+      ctx.globalAlpha = 1
+      ctx.fillStyle = 'rgba(0,0,0,0.35)'
+      ctx.beginPath(); ctx.moveTo(-r * 0.9, -r * 0.9); ctx.lineTo(0, -r * 0.2); ctx.lineTo(r * 0.9, -r * 0.9); ctx.closePath(); ctx.fill()
+      ctx.fillStyle = 'rgba(255,240,180,' + (0.5 + Math.sin(t * 2 + o.seed * 9) * 0.3) + ')'
+      ctx.fillRect(-r * 0.4, r * 0.05, r * 0.3, r * 0.3)
+      ctx.fillRect(r * 0.15, r * 0.05, r * 0.3, r * 0.3)
+      break
+    }
+    case 'container': {
+      const cols = ['#e0573a', '#3a8fe0', '#e0b03a', '#3ab07a']
+      ctx.rotate(o.seed > 0.5 ? 0 : Math.PI / 2)
+      ctx.fillStyle = cols[Math.floor(o.seed * 7) % cols.length]
+      ctx.fillRect(-r * 1.25, -r * 0.62, r * 2.5, r * 1.24)
+      ctx.fillStyle = 'rgba(0,0,0,0.25)'
+      for (let k = -r * 1.1; k < r * 1.2; k += 9) ctx.fillRect(k, -r * 0.62, 3, r * 1.24)
+      ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 3
+      ctx.strokeRect(-r * 1.25, -r * 0.62, r * 2.5, r * 1.24)
+      break
+    }
+    case 'server':
+      roundRect(ctx, -r * 0.8, -r * 0.95, r * 1.6, r * 1.9, 5); ctx.fill()
+      ctx.strokeStyle = theme.obTop; ctx.globalAlpha = 0.5; ctx.lineWidth = 2; ctx.stroke(); ctx.globalAlpha = 1
+      for (let k = 0; k < 5; k++) {
+        const yy = -r * 0.75 + k * r * 0.36
+        ctx.fillStyle = 'rgba(0,0,0,0.5)'
+        ctx.fillRect(-r * 0.6, yy, r * 1.2, r * 0.22)
+        ctx.fillStyle = Math.sin(t * 7 + k * 2 + o.seed * 20) > 0.2 ? '#7df9ff' : '#ff4fd8'
+        ctx.fillRect(r * 0.32, yy + r * 0.06, r * 0.1, r * 0.1)
+      }
       break
     case 'gold':
       poly(ctx, 8, r, Math.PI / 8); ctx.fill()

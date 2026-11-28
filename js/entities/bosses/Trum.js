@@ -51,7 +51,8 @@ export default class Trum extends Boss {
     const a = this.angleTo()
     const px = -Math.sin(a), py = Math.cos(a)
     const cx = this.x + Math.cos(a) * 90, cy = this.y + Math.sin(a) * 90
-    const rel = (g.player.x - this.x) * px + (g.player.y - this.y) * py
+    const tp = this.player
+    const rel = (tp.x - this.x) * px + (tp.y - this.y) * py
     const gap = rel + rand(-200, 200)
     for (let s = -1100; s <= 1100; s += 34) {
       if (Math.abs(s - gap) < 95) continue

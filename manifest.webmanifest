@@ -1,0 +1,20 @@
+{
+  "name": "TIBOCS — Asalto a Totown",
+  "short_name": "TIBOCS",
+  "description": "Shooter twin-stick: libera Totown de TrumCorp. Historia, supervivencia, reto diario con ranking mundial y cooperativo local.",
+  "lang": "es",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#05040d",
+  "theme_color": "#05040d",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -8,5 +8,6 @@ export const ENEMIES = {
   sniper: { name: 'Francotirador', r: 14, hp: 48, speed: 115, dmg: 10, xp: 6, score: 28, color: '#c77dff', behavior: 'sniper', range: 520, fire: 3.6, bulletSpeed: 900, bulletDmg: 20 },
   splitter: { name: 'Divisor', r: 21, hp: 85, speed: 92, dmg: 15, xp: 6, score: 25, color: '#5cf08a', behavior: 'chase', split: 'mini', knock: 0.5 },
   mini: { name: 'Fragmento', r: 9, hp: 12, speed: 195, dmg: 7, xp: 1, score: 5, color: '#b6ffb0', behavior: 'zigzag', knock: 1.5 },
+  mortar: { name: 'Mortero', r: 16, hp: 46, speed: 95, dmg: 10, xp: 5, score: 22, color: '#e0a050', behavior: 'mortar', range: 430, fire: 3.4, knock: 0.6 },
   clone: { name: 'Eco', r: 22, hp: 70, speed: 170, dmg: 12, xp: 2, score: 15, color: '#c77dff', behavior: 'clone', range: 300, fire: 1.5, bulletSpeed: 360, bulletDmg: 10 },
 }

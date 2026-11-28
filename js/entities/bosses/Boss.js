@@ -36,7 +36,7 @@ export default class Boss {
   get pct() { return Math.max(0, this.hp / this.maxHp) }
   get invulnerable() { return this.intro > 0 }
   get active() { return this.intro <= 0 }
-  get player() { return this.game.player }
+  get player() { return this.game.targetPlayer(this.x, this.y) }
 
   damageMult() { return 1 }
 

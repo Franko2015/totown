@@ -21,7 +21,7 @@ export default class Pickup {
   }
 
   update(dt) {
-    const p = this.game.player
+    const p = this.game.targetPlayer(this.x, this.y)
     this.age += dt
     this.life -= dt
     if (this.life <= 0) { this.alive = false; return }
@@ -42,7 +42,7 @@ export default class Pickup {
     this.y += this.vy * dt
     if (p.alive && d < p.r + this.r + 4) {
       this.alive = false
-      this.game.collect(this)
+      this.game.collect(this, p)
     }
   }
 

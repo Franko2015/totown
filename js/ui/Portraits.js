@@ -117,6 +117,100 @@ export function drawPortrait(ctx, id, x, y, size) {
     case 'trum':
       drawTrumFace(ctx, cx, cy, r * 0.95)
       break
+    case 'maya':
+      ctx.fillStyle = '#1d3a4a'
+      ctx.beginPath(); ctx.ellipse(cx, cy + r * 0.95, r * 0.85, r * 0.6, 0, 0, TAU); ctx.fill()
+      ctx.fillStyle = '#d9a066'
+      circle(ctx, cx, cy, r * 0.42); ctx.fill()
+      ctx.fillStyle = '#e04f2f'
+      ctx.beginPath(); ctx.arc(cx, cy - r * 0.05, r * 0.46, Math.PI, TAU); ctx.fill()
+      ctx.fillStyle = '#7ad7ff'
+      roundRect(ctx, cx - r * 0.42, cy - r * 0.32, r * 0.84, r * 0.2, r * 0.08); ctx.fill()
+      ctx.fillStyle = '#2a1a1a'
+      circle(ctx, cx - r * 0.15, cy + r * 0.05, r * 0.05); ctx.fill()
+      circle(ctx, cx + r * 0.15, cy + r * 0.05, r * 0.05); ctx.fill()
+      ctx.strokeStyle = '#999'; ctx.lineWidth = r * 0.08
+      ctx.beginPath(); ctx.moveTo(cx + r * 0.45, cy + r * 0.7); ctx.lineTo(cx + r * 0.8, cy + r * 0.2); ctx.stroke()
+      break
+    case 'rosa':
+      ctx.fillStyle = '#7a2a3a'
+      ctx.beginPath(); ctx.ellipse(cx, cy + r * 0.95, r * 0.9, r * 0.6, 0, 0, TAU); ctx.fill()
+      ctx.fillStyle = '#ddd'
+      circle(ctx, cx, cy - r * 0.2, r * 0.5); ctx.fill()
+      circle(ctx, cx, cy - r * 0.62, r * 0.22); ctx.fill()
+      ctx.fillStyle = '#c68a64'
+      circle(ctx, cx, cy + r * 0.05, r * 0.4); ctx.fill()
+      ctx.fillStyle = '#2a1a1a'
+      circle(ctx, cx - r * 0.14, cy, r * 0.05); ctx.fill()
+      circle(ctx, cx + r * 0.14, cy, r * 0.05); ctx.fill()
+      ctx.strokeStyle = '#8a3b2a'; ctx.lineWidth = r * 0.05
+      ctx.beginPath(); ctx.arc(cx, cy + r * 0.12, r * 0.15, 0.2, Math.PI - 0.2); ctx.stroke()
+      ctx.fillStyle = '#ff9f6b'
+      ctx.beginPath(); ctx.moveTo(cx - r * 0.5, cy + r * 0.5); ctx.lineTo(cx + r * 0.5, cy + r * 0.5); ctx.lineTo(cx, cy + r * 0.85); ctx.closePath(); ctx.fill()
+      break
+    case 'chatarrin':
+      ctx.translate(cx, cy)
+      ctx.fillStyle = '#4a2f14'; poly(ctx, 12, r * 0.7); ctx.fill()
+      ctx.fillStyle = '#ff9f1c'; circle(ctx, 0, 0, r * 0.52); ctx.fill()
+      ctx.fillStyle = '#1a1208'; circle(ctx, 0, 0, r * 0.26); ctx.fill()
+      ctx.fillStyle = '#4ff0d0'; circle(ctx, 0, 0, r * 0.13); ctx.fill()
+      break
+    case 'grua':
+      ctx.fillStyle = '#ffcc00'
+      roundRect(ctx, cx - r * 0.6, cy - r * 0.4, r * 1.2, r * 0.9, r * 0.1); ctx.fill()
+      ctx.fillStyle = '#1a1a22'
+      roundRect(ctx, cx - r * 0.4, cy - r * 0.25, r * 0.8, r * 0.4, r * 0.08); ctx.fill()
+      ctx.fillStyle = '#ff2a2a'
+      circle(ctx, cx - r * 0.18, cy - r * 0.05, r * 0.08); ctx.fill()
+      circle(ctx, cx + r * 0.18, cy - r * 0.05, r * 0.08); ctx.fill()
+      ctx.strokeStyle = '#777'; ctx.lineWidth = r * 0.06
+      ctx.beginPath(); ctx.moveTo(cx, cy - r * 0.4); ctx.lineTo(cx + r * 0.5, cy - r * 0.85); ctx.stroke()
+      break
+    case 'clausula':
+      ctx.fillStyle = '#2a2a40'
+      ctx.beginPath(); ctx.moveTo(cx, cy - r * 0.2); ctx.lineTo(cx + r * 0.75, cy + r); ctx.lineTo(cx - r * 0.75, cy + r); ctx.closePath(); ctx.fill()
+      ctx.fillStyle = '#e8d5c4'
+      circle(ctx, cx, cy - r * 0.1, r * 0.4); ctx.fill()
+      ctx.fillStyle = '#3a3a50'
+      ctx.beginPath(); ctx.ellipse(cx, cy - r * 0.45, r * 0.45, r * 0.2, 0, 0, TAU); ctx.fill()
+      ctx.strokeStyle = '#111'; ctx.lineWidth = r * 0.04
+      circle(ctx, cx - r * 0.15, cy - r * 0.1, r * 0.1); ctx.stroke()
+      circle(ctx, cx + r * 0.15, cy - r * 0.1, r * 0.1); ctx.stroke()
+      ctx.beginPath(); ctx.moveTo(cx - r * 0.12, cy + r * 0.12); ctx.lineTo(cx + r * 0.12, cy + r * 0.12); ctx.stroke()
+      break
+    case 'ancla':
+      ctx.fillStyle = '#2c4a66'
+      ctx.beginPath(); ctx.ellipse(cx, cy + r * 0.2, r * 0.8, r * 0.45, 0, 0, TAU); ctx.fill()
+      ctx.fillStyle = '#111'
+      ctx.beginPath(); ctx.ellipse(cx, cy - r * 0.3, r * 0.6, r * 0.22, 0, 0, TAU); ctx.fill()
+      ctx.fillStyle = '#ffd166'
+      circle(ctx, cx, cy - r * 0.32, r * 0.08); ctx.fill()
+      ctx.fillStyle = '#ffd166'
+      for (let i = -1; i <= 1; i++) { circle(ctx, cx + i * r * 0.3, cy + r * 0.2, r * 0.07); ctx.fill() }
+      break
+    case 'expreso':
+      ctx.fillStyle = '#ff6a3d'
+      roundRect(ctx, cx - r * 0.65, cy - r * 0.5, r * 1.3, r * 1.0, r * 0.12); ctx.fill()
+      ctx.fillStyle = '#222'
+      circle(ctx, cx, cy - r * 0.62, r * 0.2); ctx.fill()
+      ctx.fillStyle = '#fff6b0'
+      circle(ctx, cx, cy, r * 0.22); ctx.fill()
+      ctx.fillStyle = '#ffd166'
+      ctx.beginPath(); ctx.moveTo(cx - r * 0.65, cy + r * 0.5); ctx.lineTo(cx, cy + r * 0.85); ctx.lineTo(cx + r * 0.65, cy + r * 0.5); ctx.closePath(); ctx.fill()
+      break
+    case 'cloud': {
+      ctx.globalCompositeOperation = 'lighter'
+      const gr = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * 0.8)
+      gr.addColorStop(0, 'rgba(125,249,255,0.9)'); gr.addColorStop(1, 'rgba(125,249,255,0)')
+      ctx.fillStyle = gr
+      circle(ctx, cx, cy, r * 0.8); ctx.fill()
+      ctx.globalCompositeOperation = 'source-over'
+      ctx.fillStyle = '#04121a'
+      ctx.beginPath(); ctx.ellipse(cx, cy, r * 0.42, r * 0.22, 0, 0, TAU); ctx.fill()
+      ctx.fillStyle = '#7df9ff'
+      circle(ctx, cx, cy, r * 0.13); ctx.fill()
+      break
+    }
     default:
       ctx.fillStyle = c
       ctx.font = `${size * 0.5}px sans-serif`

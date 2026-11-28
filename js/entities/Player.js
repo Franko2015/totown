@@ -3,10 +3,20 @@ import { TAU, rand, angleDiff, circle } from '../engine/util.js'
 const SAVE_KEYS = ['maxHp', 'speed', 'damage', 'fireCd', 'bulletSpeed', 'bulletLife', 'projectiles', 'pierce', 'bounce', 'crit',
   'magnet', 'regen', 'lifesteal', 'explosive', 'orbitals', 'dashCd', 'dashDamage', 'empGain', 'empRadius']
 
+export const PALETTES = [
+  { name: 'TIBOCS', hull: '#18c7a8', edge: '#c9fff4', aura: '79,240,208', bullet: '#5ff7ff', ui: '#4ff0d0' },
+  { name: 'JUGADOR 2', hull: '#ff8f3a', edge: '#ffe3c2', aura: '255,159,67', bullet: '#ffc46b', ui: '#ffa45c' },
+]
+
 export default class Player {
-  constructor(game, x, y) {
+  constructor(game, x, y, opts = {}) {
     this.game = game
     this.kind = 'player'
+    this.slot = opts.slot || 0
+    this.ctrl = opts.ctrl
+    this.pal = PALETTES[this.slot] || PALETTES[0]
+    this.downed = false
+    this.reviveT = 0
     this.x = x
     this.y = y
     this.vx = 0
@@ -83,7 +93,7 @@ export default class Player {
 
   update(dt) {
     const g = this.game
-    const inp = g.input
+    const inp = this.ctrl
     if (!this.alive) return
 
     const rg = this.regen + g.diff.regen
@@ -97,8 +107,8 @@ export default class Player {
         const t = g.nearestTarget(this.x, this.y, 750, this.aim, 0.28)
         if (t) this.aim += angleDiff(this.aim, Math.atan2(t.y - this.y, t.x - this.x)) * 0.6
       }
-    } else if (inp.device === 'kb') {
-      const w = g.camera.screenToWorld(inp.mouse.x, inp.mouse.y)
+    } else if (inp.mouseAim) {
+      const w = g.camera.screenToWorld(g.input.mouse.x, g.input.mouse.y)
       this.aim = Math.atan2(w.y - this.y, w.x - this.x)
     } else if (g.settings.aimAssist && inp.firing()) {
       const t = g.nearestTarget(this.x, this.y, 650)
@@ -165,7 +175,7 @@ export default class Player {
     this.dashHits.clear()
     g.audio.sfx('dash')
     g.particles.burst(this.x, this.y, { count: 14, color: '#7ffff0', speedMax: 220, angle: Math.atan2(-this.dy, -this.dx), spread: 1.3, spark: true })
-    g.input.rumble(0.15, 0.35, 90)
+    this.ctrl.rumble(0.15, 0.35, 90)
   }
 
   shoot() {
@@ -189,7 +199,7 @@ export default class Player {
         bounce: this.bounce,
         explosive: this.explosive,
         life: this.bulletLife,
-        color: crit ? '#ffe14d' : '#5ff7ff',
+        color: crit ? '#ffe14d' : this.pal.bullet,
       })
     }
     this.muzzle = 0.05
@@ -198,12 +208,12 @@ export default class Player {
 
   useEmp() {
     this.emp = 0
-    this.game.empBlast(this.x, this.y, this.empRadius, 40 + this.damage * 4)
+    this.game.empBlast(this.x, this.y, this.empRadius, 40 + this.damage * 4, this)
   }
 
   _ship(ctx, flash) {
-    ctx.fillStyle = flash ? '#ffffff' : '#18c7a8'
-    ctx.strokeStyle = '#c9fff4'
+    ctx.fillStyle = flash ? '#ffffff' : this.pal.hull
+    ctx.strokeStyle = this.pal.edge
     ctx.lineWidth = 2
     ctx.beginPath()
     ctx.moveTo(23, 0)
@@ -256,8 +266,8 @@ export default class Player {
     // aura
     ctx.globalCompositeOperation = 'lighter'
     const aura = ctx.createRadialGradient(0, 0, 0, 0, 0, 34)
-    aura.addColorStop(0, 'rgba(79,240,208,0.35)')
-    aura.addColorStop(1, 'rgba(79,240,208,0)')
+    aura.addColorStop(0, `rgba(${this.pal.aura},0.35)`)
+    aura.addColorStop(1, `rgba(${this.pal.aura},0)`)
     ctx.fillStyle = aura
     circle(ctx, 0, 0, 34); ctx.fill()
     ctx.globalCompositeOperation = 'source-over'

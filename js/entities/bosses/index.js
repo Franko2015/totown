@@ -3,6 +3,11 @@ import { Volt, Ohm } from './Gemelas.js'
 import Hidra from './Hidra.js'
 import Spectra from './Spectra.js'
 import Trum from './Trum.js'
+import Grua from './Grua.js'
+import Clausula from './Clausula.js'
+import Ancla from './Ancla.js'
+import { Locomotora, Vagon } from './Expreso.js'
+import TrumCloud from './TrumCloud.js'
 import { clamp, rand } from '../../engine/util.js'
 
 export const BOSS_INFO = {
@@ -11,9 +16,14 @@ export const BOSS_INFO = {
   hidra: { name: 'NÚCLEO HIDRA', title: 'IA de la red eléctrica' },
   spectra: { name: 'SPECTRA', title: 'Jefa de seguridad de TrumCorp' },
   trum: { name: 'CARLITOS TRUM', title: 'Dueño y CEO de TrumCorp' },
+  grua: { name: 'LA DEMOLEDORA', title: 'Grúa de demolición con mal carácter' },
+  clausula: { name: 'NOTARIA CLÁUSULA', title: 'Experta en letra pequeña' },
+  ancla: { name: 'ALMIRANTE ANCLA', title: 'Submarino con sombrero caro' },
+  expreso: { name: 'EXPRESO TRUM', title: 'Tren blindado sin frenos' },
+  cloud: { name: 'TRUMCLOUD', title: 'La nube que lo controla todo' },
 }
 
-export const BOSS_ORDER = ['recolector', 'gemelas', 'hidra', 'spectra', 'trum']
+export const BOSS_ORDER = ['recolector', 'grua', 'gemelas', 'clausula', 'hidra', 'ancla', 'expreso', 'spectra', 'trum', 'cloud']
 
 export function spawnBoss(game, id) {
   const p = game.player
@@ -22,11 +32,13 @@ export function spawnBoss(game, id) {
   if (id === 'hidra') {
     x = W / 2
     y = H / 2
-    const d = Math.hypot(p.x - x, p.y - y)
-    if (d < 320) {
-      const a = d > 1 ? Math.atan2(p.y - y, p.x - x) : Math.PI / 2
-      p.x = x + Math.cos(a) * 340
-      p.y = y + Math.sin(a) * 340
+    for (const q of game.players || [p]) {
+      const d = Math.hypot(q.x - x, q.y - y)
+      if (d < 320) {
+        const a = d > 1 ? Math.atan2(q.y - y, q.x - x) : Math.PI / 2
+        q.x = x + Math.cos(a) * 340
+        q.y = y + Math.sin(a) * 340
+      }
     }
   } else {
     const a = Math.atan2(H / 2 - p.y, W / 2 - p.x) + rand(-0.6, 0.6)
@@ -48,6 +60,22 @@ export function spawnBoss(game, id) {
     case 'hidra': group = [new Hidra(game, x, y)]; break
     case 'spectra': group = [new Spectra(game, x, y)]; break
     case 'trum': group = [new Trum(game, x, y)]; break
+    case 'grua': group = [new Grua(game, x, y)]; break
+    case 'clausula': group = [new Clausula(game, x, y)]; break
+    case 'ancla': group = [new Ancla(game, x, y)]; break
+    case 'cloud': group = [new TrumCloud(game, x, y)]; break
+    case 'expreso': {
+      const loco = new Locomotora(game, x, y)
+      group = [loco]
+      let ahead = loco
+      for (let i = 0; i < 4; i++) {
+        const w = new Vagon(game, x - (i + 1) * 76, y, ahead, i)
+        loco.wagons.push(w)
+        group.push(w)
+        ahead = w
+      }
+      break
+    }
     default: group = [new Recolector(game, x, y)]
   }
   for (const b of group) game.bosses.push(b)

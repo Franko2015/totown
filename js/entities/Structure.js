@@ -1,9 +1,12 @@
-import { TAU, rand, circle, poly } from '../engine/util.js'
+import { TAU, rand, circle, poly, roundRect } from '../engine/util.js'
 
 const DEFS = {
   generator: { r: 38, hp: 520, color: '#00e5c0' },
   turret: { r: 34, hp: 640, color: '#ff4d4d' },
   pod: { r: 22, hp: 450, color: '#00e5c0' },
+  drill: { r: 40, hp: 560, color: '#ffcc00' },
+  cage: { r: 30, hp: 220, color: '#ffd166' },
+  antenna: { r: 30, hp: 520, color: '#5aa9ff' },
 }
 
 export default class Structure {
@@ -39,14 +42,25 @@ export default class Structure {
 
   update(dt) {
     const g = this.game
-    const p = g.player
+    const p = g.targetPlayer(this.x, this.y)
     this.t += dt
     if (this.flash > 0) this.flash -= dt
     const dx = p.x - this.x, dy = p.y - this.y
     const d = Math.hypot(dx, dy)
     this.aim = Math.atan2(dy, dx)
 
-    if (this.type === 'generator') {
+    if (this.type === 'antenna') {
+      if (p.alive && d < 900) {
+        this.fireT -= dt * g.diff.fireRate
+        if (this.fireT <= 0) {
+          this.fireT = 3.2
+          for (let i = 0; i < 12; i++) g.fireEnemyBullet(this.x, this.y, this.t * 0.7 + (i / 12) * TAU, 190, { damage: 11, color: '#8fc8ff', r: 6 })
+          g.audio.sfx('enemyShot')
+        }
+      }
+    } else if (this.type === 'cage') {
+      // las jaulas no atacan
+    } else if (this.type === 'generator' || this.type === 'drill') {
       this.spawnT -= dt * g.diff.spawn
       if (this.spawnT <= 0) {
         this.spawnT = 7
@@ -90,7 +104,44 @@ export default class Structure {
     ctx.fillStyle = 'rgba(0,0,0,0.4)'
     ctx.beginPath(); ctx.ellipse(5, r * 0.5, r * 1.05, r * 0.55, 0, 0, TAU); ctx.fill()
 
-    if (this.type === 'generator') {
+    if (this.type === 'drill') {
+      ctx.fillStyle = fl ? '#fff' : '#3a3420'
+      roundRect(ctx, -r, -r * 0.8, r * 2, r * 1.6, 8); ctx.fill()
+      ctx.strokeStyle = '#ffcc00'; ctx.lineWidth = 3; ctx.stroke()
+      ctx.save()
+      ctx.rotate(t * 5)
+      ctx.fillStyle = '#9a9a9a'
+      ctx.beginPath()
+      for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU, rr = i % 2 ? r * 0.45 : r * 0.62; ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) }
+      ctx.closePath(); ctx.fill()
+      ctx.restore()
+      ctx.fillStyle = '#ffcc00'
+      circle(ctx, 0, 0, r * 0.2); ctx.fill()
+    } else if (this.type === 'cage') {
+      ctx.fillStyle = 'rgba(255,209,102,0.12)'
+      roundRect(ctx, -r, -r, r * 2, r * 2, 6); ctx.fill()
+      ctx.fillStyle = '#c68a64'
+      circle(ctx, -r * 0.3, r * 0.1, r * 0.25); ctx.fill()
+      circle(ctx, r * 0.3, r * 0.15, r * 0.22); ctx.fill()
+      ctx.strokeStyle = fl ? '#fff' : '#8a8a96'
+      ctx.lineWidth = 4
+      for (let k = -r; k <= r; k += r / 2.5) { ctx.beginPath(); ctx.moveTo(k, -r); ctx.lineTo(k, r); ctx.stroke() }
+      ctx.strokeRect(-r, -r, r * 2, r * 2)
+      ctx.fillStyle = '#ffd166'
+      roundRect(ctx, -9, r - 10, 18, 16, 4); ctx.fill()
+    } else if (this.type === 'antenna') {
+      ctx.fillStyle = fl ? '#fff' : '#1d3346'
+      poly(ctx, 4, r, Math.PI / 4); ctx.fill()
+      ctx.strokeStyle = this.color; ctx.lineWidth = 3; ctx.stroke()
+      ctx.strokeStyle = '#8fc8ff'; ctx.lineWidth = 3
+      for (let i = 1; i <= 3; i++) {
+        ctx.globalAlpha = ((t * 1.5 + i / 3) % 1)
+        circle(ctx, 0, 0, r * 0.3 + ((t * 1.5 + i / 3) % 1) * r * 1.4); ctx.stroke()
+      }
+      ctx.globalAlpha = 1
+      ctx.fillStyle = '#ff4d4d'
+      circle(ctx, 0, 0, r * 0.22); ctx.fill()
+    } else if (this.type === 'generator') {
       ctx.fillStyle = fl ? '#fff' : '#12282b'
       poly(ctx, 8, r, Math.PI / 8); ctx.fill()
       ctx.strokeStyle = this.color; ctx.lineWidth = 3; ctx.stroke()
@@ -136,7 +187,7 @@ export default class Structure {
     const w = r * 2.2
     ctx.fillStyle = 'rgba(0,0,0,0.6)'
     ctx.fillRect(this.x - w / 2, this.y - r - 14, w, 5)
-    ctx.fillStyle = this.type === 'turret' ? '#ff4d4d' : '#00e5c0'
+    ctx.fillStyle = this.type === 'cage' ? '#ffd166' : this.color
     ctx.fillRect(this.x - w / 2, this.y - r - 14, w * Math.max(0, this.hp / this.maxHp), 5)
   }
 }

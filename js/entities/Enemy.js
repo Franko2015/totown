@@ -20,6 +20,7 @@ export default class Enemy {
     this.speed = T.speed * rand(0.9, 1.1) * (opts.speedMult || 1)
     this.color = T.color
     this.carrier = !!opts.carrier
+    this.saboteur = !!opts.saboteur
     this.owner = opts.owner || null
     this.alive = true
     this.t = rand(0, 10)
@@ -48,7 +49,7 @@ export default class Enemy {
 
   update(dt) {
     const g = this.game
-    const p = g.player
+    const p = (this.saboteur && g.sabotageTarget()) || g.targetPlayer(this.x, this.y)
     this.t += dt
     if (this.flash > 0) this.flash -= dt
     if (this.spawnT > 0) { this.spawnT -= dt; return }
@@ -84,6 +85,25 @@ export default class Enemy {
           this.fireT = T.fire
           if (T.behavior === 'clone') g.fireEnemyBullet(this.x, this.y, toP, T.bulletSpeed, { damage: T.bulletDmg, kind: 'blade', r: 7, color: '#e0b3ff' })
           else g.fireFan(this.x, this.y, toP, 3, 0.36, T.bulletSpeed, { damage: T.bulletDmg, color: this.color })
+          g.audio.sfx('enemyShot')
+        }
+        break
+      }
+      case 'mortar': {
+        const want = T.range
+        const radial = d > want + 50 ? 1 : d < want - 50 ? -1 : 0
+        mx = ux * radial - uy * this.strafe * 0.4
+        my = uy * radial + ux * this.strafe * 0.4
+        if (Math.random() < dt * 0.3) this.strafe *= -1
+        face = toP
+        this.fireT -= dt * fr
+        if (this.fireT <= 0 && d < 900 && p.alive) {
+          this.fireT = T.fire
+          const tx = p.x + (p.vx || 0) * 0.4, ty = p.y + (p.vy || 0) * 0.4
+          const delay = 1.15
+          g.telegraph({ type: 'circle', x: tx, y: ty, r: 72, dur: delay, color: '224,160,80' })
+          g.schedule(delay, () => g.explosion(tx, ty, 72, { playerDmg: 18, friendlyDmg: 30, color: '#e0a050' }))
+          g.particles.burst(this.x, this.y, { count: 6, color: '#e0a050', speedMax: 160, lifeMax: 0.3 })
           g.audio.sfx('enemyShot')
         }
         break
@@ -173,6 +193,15 @@ export default class Enemy {
     ctx.fillStyle = 'rgba(0,0,0,0.3)'
     ctx.beginPath(); ctx.ellipse(3, r * 0.55, r * 0.95, r * 0.45, 0, 0, TAU); ctx.fill()
 
+    if (this.saboteur) {
+      ctx.save()
+      ctx.rotate(-g.time * 2)
+      ctx.strokeStyle = '#ff3b5c'
+      ctx.lineWidth = 3
+      ctx.setLineDash([5, 5])
+      circle(ctx, 0, 0, r + 7); ctx.stroke()
+      ctx.restore()
+    }
     if (this.carrier) {
       ctx.save()
       ctx.rotate(g.time * 2)
@@ -250,6 +279,14 @@ export default class Enemy {
         ctx.fillStyle = dark
         circle(ctx, r * 0.5, -r * 0.22, r * 0.14); ctx.fill()
         circle(ctx, r * 0.5, r * 0.22, r * 0.14); ctx.fill()
+        break
+      case 'mortar':
+        ctx.fillStyle = dark
+        ctx.fillRect(-r * 0.2, -5, r * 1.4, 10)
+        ctx.fillStyle = col
+        poly(ctx, 8, r); ctx.fill(); ctx.stroke()
+        ctx.fillStyle = dark; circle(ctx, 0, 0, r * 0.5); ctx.fill()
+        ctx.fillStyle = '#ffe0a0'; circle(ctx, 0, 0, r * 0.2); ctx.fill()
         break
       case 'clone':
         ctx.beginPath(); ctx.moveTo(r * 1.2, 0); ctx.lineTo(-r * 0.2, r * 0.9); ctx.lineTo(-r, 0); ctx.lineTo(-r * 0.2, -r * 0.9); ctx.closePath()

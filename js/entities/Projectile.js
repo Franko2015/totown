@@ -32,8 +32,9 @@ export default class Projectile {
   update(dt) {
     const g = this.game
     this.age += dt
-    if (this.homing && g.player.alive) {
-      const want = Math.atan2(g.player.y - this.y, g.player.x - this.x)
+    const hp = this.homing ? g.targetPlayer(this.x, this.y) : null
+    if (hp && hp.alive) {
+      const want = Math.atan2(hp.y - this.y, hp.x - this.x)
       const cur = Math.atan2(this.vy, this.vx)
       const turn = clamp(angleDiff(cur, want), -this.homing * dt, this.homing * dt)
       const sp = Math.hypot(this.vx, this.vy)

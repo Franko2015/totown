@@ -9,9 +9,15 @@ import { buildArena, drawObstacle, THEMES } from './systems/Arena.js'
 import { StoryDirector, EndlessDirector } from './systems/Director.js'
 import { rollUpgrades, applyUpgrade } from './data/upgrades.js'
 import { getDifficulty } from './data/difficulty.js'
-import { CHAPTERS } from './data/chapters.js'
+import { MISSIONS, missionById } from './data/chapters.js'
+import Friendly from './entities/Friendly.js'
+import Ally from './entities/Ally.js'
 import { drawHUD, drawMenuBackground } from './ui/HUD.js'
 import { TAU, clamp, rand, dist2, overlap, segCircle, angleDiff, circle } from './engine/util.js'
+import { AnyController, makeController } from './engine/Controllers.js'
+import { applyMeta, scrapForRun } from './data/meta.js'
+import { dailyChallenge, todayUTC } from './data/daily.js'
+import { boardEndless, boardDaily } from './systems/Online.js'
 
 export default class Game {
   constructor(canvas, input, audio, save) {
@@ -35,11 +41,24 @@ export default class Game {
     this.diff = getDifficulty('normal')
     this.diffId = 'normal'
     this.checkpoint = null
+    this.mods = new Set()
+    this.coopDevices = null // ['kb' | índice de mando, ...] cuando hay cooperativo local
+    this.coop = false
+    this.daily = null
+    this.online = null
     this._clearWorld()
   }
 
   _clearWorld() {
     this.player = null
+    this.players = []
+    this.zones = []
+    this.friendlies = []
+    this.allies = []
+    this.pools = []
+    this.sched = []
+    this.medkits = 0
+    this.failReason = null
     this.enemies = []
     this.pBullets = []
     this.eBullets = []
@@ -72,19 +91,86 @@ export default class Game {
   }
 
   // ------------------------------------------------------------------
+  // Jugadores
+  // ------------------------------------------------------------------
+  // Jugador vivo más cercano a (x, y): objetivo de enemigos, jefes y recogibles
+  targetPlayer(x, y) {
+    const ps = this.players
+    if (ps.length < 2) return this.player
+    let best = null, bd = Infinity
+    for (const p of ps) {
+      if (!p.alive) continue
+      const d = dist2(x, y, p.x, p.y)
+      if (d < bd) { bd = d; best = p }
+    }
+    return best || this.player
+  }
+
+  anyAlive() { return this.players.some((p) => p.alive) }
+
+  reviveAll() {
+    let n = 0
+    for (const p of this.players) if (!p.alive && p.downed) { this.revive(p); n++ }
+    return n
+  }
+
+  revive(p) {
+    p.alive = true
+    p.downed = false
+    p.reviveT = 0
+    p.hp = Math.round(p.maxHp * 0.5)
+    p.inv = 2
+    p.vx = p.vy = 0
+    this.particles.ring(p.x, p.y, { r1: 90, color: p.pal.ui, life: 0.5, width: 6 })
+    this.particles.burst(p.x, p.y, { count: 30, color: p.pal.ui, speedMax: 300, spark: true })
+    this.floatText(p.x, p.y - 34, '¡DE VUELTA!', p.pal.ui, 18)
+    this.audio.sfx('heal')
+  }
+
+  rumbleAll(s, w, ms) {
+    if (this.players.length < 2) { this.input.rumble(s, w, ms); return }
+    for (const p of this.players) p.ctrl.rumble(s, w, ms)
+  }
+
+  // ------------------------------------------------------------------
   // Inicio de partidas
   // ------------------------------------------------------------------
-  _newRun(mode, diffId, themeName, reserved = []) {
+  _newRun(mode, diffId, themeName, reserved = [], opts = {}) {
     this._clearWorld()
     this.mode = mode
     this.diffId = diffId
-    this.diff = getDifficulty(diffId)
+    this.diff = { ...getDifficulty(diffId) }
+    this.mods = new Set(opts.mods || [])
     this.hpScale = 1
     this.bossScale = 1
-    this.arena = buildArena(this, themeName, reserved)
+    this.arena = buildArena(this, themeName, reserved, opts.arenaSeed ?? null)
     this.obstacles = this.arena.obstacles
     this.theme = this.arena.theme
-    this.player = new Player(this, this.world.w / 2, this.world.h / 2 + 220)
+    const devs = this.coopDevices && this.coopDevices.length > 1 ? this.coopDevices : null
+    this.coop = !!devs
+    const cx = this.world.w / 2, cy = this.world.h / 2 + 220
+    if (devs) {
+      this.players = devs.map((d, i) => new Player(this, cx + (i ? 55 : -55), cy, { slot: i, ctrl: makeController(this.input, d) }))
+    } else {
+      this.players = [new Player(this, cx, cy, { slot: 0, ctrl: new AnyController(this.input) })]
+    }
+    this.player = this.players[0]
+    const meta = this.save.data.meta.levels
+    const items = opts.noMeta ? {} : this.save.data.meta.items
+    this.items = items
+    for (const p of this.players) {
+      if (!opts.noMeta) applyMeta(p, meta)
+      if (items.jet) p.dashCd *= 0.9
+      p.reactive = !!items.reactive
+      p.reactiveT = 0
+      p.hpGhost = p.hp
+    }
+    this.medkits = items.medkit ? 1 : 0
+    // drones de apoyo: Chatarrín (decisión de la historia) y el dron del Taller
+    const flags = mode === 'story' ? this.save.campaign.flags : {}
+    if (flags.chatarrin) this.allies.push(new Ally(this, this.players[0], 'chatarrin', 0))
+    if (items.drone) this.allies.push(new Ally(this, this.players[this.players.length - 1], 'drone', 1))
+    if (flags.overcharged) for (const p of this.players) p.damage *= 1.15
     this.stats = { kills: 0, score: 0, combo: 0, comboT: 0, maxCombo: 0, damageTaken: 0, hits: 0, level: 1, xp: 0, xpNeed: 12, wave: 0 }
     this.pendingLevels = 0
     this.levelUpTitle = null
@@ -95,60 +181,99 @@ export default class Game {
     this.slowT = 0
     this.deathT = 0
     this.hpGhost = this.player.hp
+    this.lvTurn = 0
     this.camera.worldW = this.world.w
     this.camera.worldH = this.world.h
     this.camera.center(this.player.x, this.player.y)
   }
 
-  startStory(index, diffId, opts = {}) {
-    const ch = CHAPTERS[index]
+  startStory(idOrIndex, diffId, opts = {}) {
+    const ch = typeof idOrIndex === 'number' ? MISSIONS[idOrIndex] : missionById(idOrIndex)
+    const W = this.world.w, H = this.world.h
     const reserved = []
-    for (const o of ch.objectives) if (o.positions) for (const [fx, fy] of o.positions) reserved.push({ x: fx * this.world.w, y: fy * this.world.h })
+    for (const o of ch.objectives) {
+      for (const [fx, fy] of [...(o.positions || []), ...(o.zones || []), ...(o.path || []), ...(o.pos ? [o.pos] : [])]) reserved.push({ x: fx * W, y: fy * H })
+    }
     this._newRun('story', diffId, ch.theme, reserved)
-    this.chapterIndex = index
+    this.missionId = ch.id
+    this.chapterIndex = MISSIONS.indexOf(ch)
     this.chapter = ch
-    this.hpScale = 1 + index * 0.3
-    const p = this.player
-    p.damage *= 1 + index * 0.2
-    p.maxHp += index * 20
-    p.hp = p.maxHp
+    const tier = ch.tier || 0
+    this.hpScale = 1 + tier * 0.3
+    if (this.coop) this.hpScale *= 1.35
+    this.daily = null
+    for (const p of this.players) {
+      p.damage *= 1 + tier * 0.2
+      p.maxHp += Math.round(tier * 20)
+      p.hp = p.maxHp
+      p.hpGhost = p.hp
+    }
     if (opts.checkpoint) {
-      p.restore(opts.checkpoint.player)
+      const saved = opts.checkpoint.players || [opts.checkpoint.player]
+      this.players.forEach((p, i) => { if (saved[i]) p.restore(saved[i]) })
       Object.assign(this.stats, opts.checkpoint.stats)
       this.runTime = opts.checkpoint.runTime
     } else {
       this.checkpoint = null
     }
-    this.director = new StoryDirector(this, index, { fromCheckpoint: !!opts.checkpoint })
+    this.director = new StoryDirector(this, ch, { fromCheckpoint: !!opts.checkpoint, camp: this.save.campaign })
     this.audio.music('level', ch.transpose || 0)
     this.state = 'playing'
     this.ui.closeAll()
     this.director.next()
   }
 
-  startEndless(diffId) {
-    this._newRun('endless', diffId, 'arena')
+  startEndless(diffId, theme = 'arena') {
+    this.daily = null
+    this.endlessTheme = theme
+    this._newRun('endless', diffId, theme)
+    if (this.coop) this.diff.spawn *= 1.3
     this.checkpoint = null
     this.chapter = null
     this.director = new EndlessDirector(this)
     this.audio.music('level', 0)
     this.state = 'playing'
     this.ui.closeAll()
-    this.banner('SUPERVIVENCIA', 'Aguanta todo lo que puedas', '#4fc3f7', 2.5)
+    this.banner(this.coop ? 'COOPERATIVO' : 'SUPERVIVENCIA', 'Aguanta todo lo que puedas', '#4fc3f7', 2.5)
+  }
+
+  // Reto diario: 1 jugador, reglas fijadas por la fecha (UTC), sin mejoras del Taller
+  startDaily() {
+    const dc = dailyChallenge(todayUTC())
+    this.coopDevices = null
+    this.daily = dc
+    this._newRun('daily', dc.diff, dc.theme, [], { arenaSeed: dc.arenaSeed, mods: dc.mods, noMeta: true })
+    const m = this.mods, d = this.diff, p = this.player
+    if (m.has('glass')) { p.damage *= 1.5; p.maxHp = Math.round(p.maxHp * 0.6); p.hp = p.maxHp }
+    if (m.has('swarm')) d.spawn *= 1.4
+    if (m.has('fastShots')) d.bulletSpeed *= 1.3
+    if (m.has('armored')) d.enemyHp *= 1.4
+    if (m.has('overcharge')) p.empGain *= 2
+    if (m.has('frenzy')) { p.fireCd *= 0.7; p.speed *= 0.9 }
+    for (const id of dc.starts) applyUpgrade(p, id)
+    p.hpGhost = this.hpGhost = p.hp
+    this.checkpoint = null
+    this.chapter = null
+    this.director = new EndlessDirector(this, { bossEvery: m.has('bossRush') ? 3 : 5, label: `RETO DIARIO · ${dc.date}` })
+    this.audio.music('level', 2)
+    this.state = 'playing'
+    this.ui.closeAll()
+    this.banner('RETO DIARIO', dc.modDefs.map((x) => x.name).join(' · '), '#ffd166', 3)
   }
 
   restart() {
-    if (this.mode === 'story') this.startStory(this.chapterIndex, this.diffId)
-    else this.startEndless(this.diffId)
+    if (this.mode === 'story') this.startStory(this.missionId, this.diffId)
+    else if (this.mode === 'daily') this.startDaily()
+    else this.startEndless(this.diffId, this.endlessTheme)
   }
 
   retryCheckpoint() {
     if (!this.checkpoint) return this.restart()
-    this.startStory(this.chapterIndex, this.diffId, { checkpoint: this.checkpoint })
+    this.startStory(this.missionId, this.diffId, { checkpoint: this.checkpoint })
   }
 
   saveCheckpoint() {
-    this.checkpoint = { player: this.player.serialize(), stats: { ...this.stats }, runTime: this.runTime }
+    this.checkpoint = { players: this.players.map((p) => p.serialize()), stats: { ...this.stats }, runTime: this.runTime }
   }
 
   quitToMenu() {
@@ -180,7 +305,7 @@ export default class Game {
     this.state = 'dialogue'
     this.ui.dialogue(lines, () => {
       this.state = 'playing'
-      if (this.player) this.player.inv = Math.max(this.player.inv, 0.8)
+      for (const p of this.players) p.inv = Math.max(p.inv, 0.8)
       onDone && onDone()
     }, opts)
   }
@@ -193,12 +318,21 @@ export default class Game {
 
   openLevelUp() {
     this.state = 'levelup'
-    this.audio.sfx('levelup')
-    const choices = rollUpgrades(this.player, 3)
-    const title = this.levelUpTitle || `¡NIVEL ${this.stats.level}!`
+    const turn = this.lvTurn || 0
+    const who = this.players[turn] || this.player
+    if (turn === 0) this.audio.sfx('levelup')
+    const choices = rollUpgrades(who, 3)
+    const base = this.levelUpTitle || `¡NIVEL ${this.stats.level}!`
+    const title = this.coop ? `${who.pal.name} · ${base}` : base
     const sub = this.levelUpSub || (this.pendingLevels > 1 ? `Elige una mejora · ${this.pendingLevels} pendientes` : 'Elige una mejora')
-    this.ui.openLevelUp({ title, sub, choices, player: this.player }, (id) => {
-      applyUpgrade(this.player, id)
+    this.ui.openLevelUp({ title, sub, choices, player: who, color: this.coop ? who.pal.ui : null }, (id) => {
+      applyUpgrade(who, id)
+      if (this.coop && turn + 1 < this.players.length) {
+        this.lvTurn = turn + 1
+        this.openLevelUp()
+        return
+      }
+      this.lvTurn = 0
       this.pendingLevels--
       if (this.pendingLevels > 0) {
         this.openLevelUp()
@@ -207,7 +341,7 @@ export default class Game {
         this.levelUpSub = null
         this.state = 'playing'
         this.ui.closeAll()
-        this.player.inv = Math.max(this.player.inv, 0.6)
+        for (const p of this.players) p.inv = Math.max(p.inv, 0.6)
       }
     })
   }
@@ -245,7 +379,14 @@ export default class Game {
       if (this.state !== 'playing') return
     }
 
-    p.update(dt)
+    for (const q of this.players) q.update(dt)
+    if (this.coop) this._coopUpdate(dt)
+    this._updateSched(dt)
+    for (const f of this.friendlies) f.update(dt)
+    for (const a of this.allies) a.update(dt)
+    this._updateZones(dt)
+    this._updatePools(dt)
+    for (const q of this.players) if (q.reactiveT > 0) q.reactiveT -= dt
 
     for (const e of this.enemies) e.update(dt)
     this._separate()
@@ -261,7 +402,8 @@ export default class Game {
       if (e.alive && e.hp <= 0) { e.alive = false; this.killEnemy(e, true) }
     }
 
-    if (p.alive) this._collide()
+    if (this.anyAlive()) this._collide()
+    if (this.friendlies.length) this._collideFriendlies()
 
     this.enemies = this.enemies.filter((e) => e.alive)
     this.pBullets = this.pBullets.filter((b) => b.alive)
@@ -291,13 +433,199 @@ export default class Game {
     this._updateRadio(realDt)
     if (this.warnT > 0) this.warnT -= realDt
     if (this.hurtT > 0) this.hurtT -= realDt
-    this.hpGhost += (p.hp - this.hpGhost) * Math.min(1, realDt * (p.hp < this.hpGhost ? 2.5 : 20))
+    for (const q of this.players) q.hpGhost += (q.hp - q.hpGhost) * Math.min(1, realDt * (q.hp < q.hpGhost ? 2.5 : 20))
+    this.hpGhost = p.hpGhost
 
     // cámara: sigue al jugador con un poco de anticipación hacia donde apunta
-    const look = this.input.device === 'kb' ? 90 : 70
-    this.camera.follow(p.x + Math.cos(p.aim) * look, p.y + Math.sin(p.aim) * look, realDt)
+    if (this.coop) {
+      const c = this._coopCenter()
+      this.camera.follow(c.x, c.y, realDt)
+    } else {
+      const look = p.ctrl.mouseAim ? 90 : 70
+      this.camera.follow(p.x + Math.cos(p.aim) * look, p.y + Math.sin(p.aim) * look, realDt)
+    }
 
-    if (this.pendingLevels > 0 && p.alive && this.state === 'playing' && this.deathT <= 0) this.openLevelUp()
+    if (this.pendingLevels > 0 && this.anyAlive() && this.state === 'playing' && this.deathT <= 0) this.openLevelUp()
+  }
+
+  // ------------------------------------------------------------------
+  // Objetivos de misión: zonas, aliados, charcos y peligros
+  // ------------------------------------------------------------------
+  schedule(delay, fn) { this.sched.push({ t: delay, fn }) }
+
+  _updateSched(dt) {
+    for (let i = this.sched.length - 1; i >= 0; i--) {
+      const s = this.sched[i]
+      s.t -= dt
+      if (s.t <= 0) { this.sched.splice(i, 1); if (this.state === 'playing' || this.deathT > 0) s.fn() }
+    }
+  }
+
+  addZone(z) {
+    const zone = { x: z.x, y: z.y, r: z.r || 95, need: z.need || 6, progress: 0, done: false, contested: false, active: false, t: 0 }
+    this.zones.push(zone)
+    return zone
+  }
+
+  _updateZones(dt) {
+    const speed = this.items && this.items.hack ? 2 : 1
+    for (const z of this.zones) {
+      z.t += dt
+      if (z.done) continue
+      const inside = this.players.some((p) => p.alive && dist2(p.x, p.y, z.x, z.y) < z.r * z.r)
+      const foes = this.enemies.some((e) => e.alive && e.active && dist2(e.x, e.y, z.x, z.y) < z.r * z.r)
+      z.active = inside
+      z.contested = inside && foes
+      if (inside) {
+        z.progress += dt * speed * (foes ? 0.3 : 1)
+        if (Math.random() < dt * 12) this.particles.burst(z.x + rand(-z.r, z.r) * 0.6, z.y + rand(-z.r, z.r) * 0.6, { count: 1, color: '#7CFF9A', speedMax: 60, lifeMax: 0.5 })
+        if (z.progress >= z.need) {
+          z.done = true
+          this.particles.ring(z.x, z.y, { r1: z.r * 1.4, color: '#7CFF9A', life: 0.5, width: 6 })
+          this.floatText(z.x, z.y - z.r - 10, '¡CONSEGUIDO!', '#7CFF9A', 18)
+          this.audio.sfx('core')
+          this.addScore(200)
+        }
+      } else {
+        z.progress = Math.max(0, z.progress - dt * 0.25)
+      }
+    }
+  }
+
+  addFriendly(type, x, y, opts = {}) {
+    const f = new Friendly(this, type, x, y, opts)
+    this.friendlies.push(f)
+    return f
+  }
+
+  // Objetivo de los enemigos saboteadores (aro rojo)
+  sabotageTarget() {
+    for (const f of this.friendlies) if (f.alive) return f
+    return null
+  }
+
+  friendlyLost(f) {
+    this.explosion(f.x, f.y, 120, { color: '#ff4d6d' })
+    this.shake(18, 0.6)
+    this.director && this.director.onFriendlyLost && this.director.onFriendlyLost(f)
+  }
+
+  addPool(o) { this.pools.push({ t: 0, tick: 0, ...o }) }
+
+  _updatePools(dt) {
+    for (let i = this.pools.length - 1; i >= 0; i--) {
+      const pl = this.pools[i]
+      pl.t += dt
+      if (pl.t >= pl.dur) { this.pools.splice(i, 1); continue }
+      for (const p of this.players) {
+        if (p.alive && dist2(p.x, p.y, pl.x, pl.y) < (pl.r + p.r * 0.5) ** 2) this.damagePlayer(this._hazardDmg(pl.dmg, pl.fire), pl.x, pl.y, p)
+      }
+    }
+  }
+
+  _hazardDmg(d, heat = false) { return heat && this.items && this.items.thermal ? d * 0.2 : d }
+
+  // Peligros del escenario (definidos por cada misión)
+  hazard(type) {
+    const p = this.targetPlayer(this.camera.x + this.camera.vw / 2, this.camera.y + this.camera.vh / 2)
+    if (!p) return
+    const W = this.world.w, H = this.world.h
+    switch (type) {
+      case 'debris':
+      case 'shelling': {
+        const n = type === 'shelling' ? 3 : 2
+        for (let i = 0; i < n; i++) {
+          const x = clamp(p.x + rand(-260, 260), 40, W - 40), y = clamp(p.y + rand(-200, 200), 40, H - 40)
+          const col = type === 'shelling' ? '90,169,255' : '255,204,0'
+          this.telegraph({ type: 'circle', x, y, r: 70, dur: 1.2, color: col })
+          this.schedule(1.2, () => this.explosion(x, y, 70, { playerDmg: 18, enemyDmg: 50, friendlyDmg: 25, color: type === 'shelling' ? '#8fc8ff' : '#c8a060' }))
+        }
+        break
+      }
+      case 'steam': {
+        const x = clamp(p.x + rand(-220, 220), 40, W - 40), y = clamp(p.y + rand(-180, 180), 40, H - 40)
+        this.telegraph({ type: 'circle', x, y, r: 95, dur: 1.0, color: '220,240,255' })
+        this.schedule(1.0, () => {
+          this.addPool({ x, y, r: 95, dur: 2.2, dmg: 16, fire: true, color: '220,240,255', steam: true })
+          this.audio.sfx('pop')
+        })
+        break
+      }
+      case 'train': {
+        const lanes = [0.2, 0.4, 0.6, 0.8]
+        let y = H * lanes[Math.floor(Math.random() * lanes.length)]
+        if (Math.random() < 0.6) y = H * lanes.reduce((b, l) => (Math.abs(H * l - p.y) < Math.abs(H * b - p.y) ? l : b), lanes[0])
+        this.telegraph({ type: 'line', x: 0, y, angle: 0, len: W, width: 80, dur: 1.4, color: '255,106,61' })
+        this.audio.sfx('warning')
+        this.schedule(1.4, () => {
+          this.laser({ x: 0, y, angle: 0, len: W, width: 46, dur: 0.6, damage: 30, color: '255,150,80' })
+          for (const e of this.enemies) if (e.alive && Math.abs(e.y - y) < 50) this.damageTarget(e, 200, false, 0, 0)
+          this.shake(10, 0.4)
+        })
+        break
+      }
+      case 'sweep': {
+        const fromLeft = Math.random() < 0.5
+        const x = fromLeft ? 0 : W
+        const y = clamp(p.y + rand(-300, 300), 100, H - 100)
+        const a = fromLeft ? -0.5 : Math.PI + 0.5
+        this.telegraph({ type: 'line', x, y, angle: a, len: 2600, width: 30, dur: 1.0, color: '125,249,255' })
+        this.schedule(1.0, () => this.laser({ x, y, angle: a, rot: fromLeft ? 0.35 : -0.35, len: 2600, width: 22, dur: 2.6, damage: 20, color: '125,249,255' }))
+        break
+      }
+    }
+  }
+
+  // Fracaso de misión (objetivo perdido o tiempo agotado)
+  fail(reason) {
+    if (this.state !== 'playing' && this.state !== 'levelup') return
+    this.failReason = reason
+    this.banner('MISIÓN FALLIDA', reason, '#ff4d6d', 2.4)
+    for (const p of this.players) p.alive = false
+    this.deathT = 2.2
+    this.slowT = 2.2
+    this.audio.music(null)
+    this.audio.sfx('defeat')
+  }
+
+  _coopCenter() {
+    const live = this.players.filter((q) => q.alive)
+    const list = live.length ? live : this.players
+    let x = 0, y = 0
+    for (const q of list) { x += q.x; y += q.y }
+    return { x: x / list.length, y: y / list.length }
+  }
+
+  // Cooperativo: mantener a las dos naves en pantalla y rescatar al compañero derribado
+  _coopUpdate(dt) {
+    const cam = this.camera
+    const live = this.players.filter((q) => q.alive)
+    if (live.length === 2) {
+      const [a, b] = live
+      const maxX = cam.vw - 140, maxY = cam.vh - 140
+      const dx = b.x - a.x, dy = b.y - a.y
+      if (Math.abs(dx) > maxX) {
+        const over = (Math.abs(dx) - maxX) / 2 * Math.sign(dx)
+        a.x += over; b.x -= over
+        a.vx *= 0.5; b.vx *= 0.5
+      }
+      if (Math.abs(dy) > maxY) {
+        const over = (Math.abs(dy) - maxY) / 2 * Math.sign(dy)
+        a.y += over; b.y -= over
+        a.vy *= 0.5; b.vy *= 0.5
+      }
+    }
+    for (const q of this.players) {
+      if (q.alive || !q.downed) continue
+      const helper = live.find((h) => dist2(h.x, h.y, q.x, q.y) < 85 * 85)
+      if (helper) {
+        q.reviveT += dt
+        if (Math.random() < dt * 20) this.particles.burst(q.x, q.y, { count: 1, color: helper.pal.ui, speedMax: 90, lifeMax: 0.4 })
+        if (q.reviveT >= 2) this.revive(q)
+      } else {
+        q.reviveT = Math.max(0, q.reviveT - dt * 0.5)
+      }
+    }
   }
 
   _separate() {
@@ -331,7 +659,6 @@ export default class Game {
       }
       if (t.t >= t.dur) this.telegraphs.splice(i, 1)
     }
-    const p = this.player
     for (let i = this.lasers.length - 1; i >= 0; i--) {
       const L = this.lasers[i]
       L.t += dt
@@ -342,9 +669,11 @@ export default class Game {
       }
       L.angle += (L.rot || 0) * dt
       if (L.t >= L.dur) { this.lasers.splice(i, 1); continue }
-      if (p.alive && L.t > 0.1) {
+      if (L.t > 0.1) {
         const x2 = L.x + Math.cos(L.angle) * L.len, y2 = L.y + Math.sin(L.angle) * L.len
-        if (segCircle(L.x, L.y, x2, y2, p.x, p.y, p.r + L.width * 0.35)) this.damagePlayer(L.damage, p.x - Math.cos(L.angle + Math.PI / 2) * 10, p.y)
+        for (const p of this.players) {
+          if (p.alive && segCircle(L.x, L.y, x2, y2, p.x, p.y, p.r + L.width * 0.35)) this.damagePlayer(L.damage, p.x - Math.cos(L.angle + Math.PI / 2) * 10, p.y, p)
+        }
       }
     }
   }
@@ -358,7 +687,6 @@ export default class Game {
   }
 
   _collide() {
-    const p = this.player
     const targets = this._targets()
 
     // balas del jugador
@@ -393,6 +721,10 @@ export default class Game {
       }
     }
 
+    for (const p of this.players) if (p.alive) this._collidePlayer(p, targets)
+  }
+
+  _collidePlayer(p, targets) {
     // orbitales
     if (p.orbitals > 0) {
       for (const o of p.orbitalPositions()) {
@@ -423,13 +755,34 @@ export default class Game {
 
     // balas enemigas contra el jugador
     for (const e of this.eBullets) {
-      if (e.alive && overlap(e, p, -3) && this.damagePlayer(e.damage, e.x, e.y)) e.alive = false
+      if (e.alive && overlap(e, p, -3) && this.damagePlayer(e.damage, e.x, e.y, p)) e.alive = false
     }
 
     // contacto
     for (const t of targets) {
       if (!t.alive || t.kind === 'structure') continue
-      if (overlap(t, p, -2)) this.damagePlayer(t.kind === 'boss' ? t.contactDmg : t.dmg, t.x, t.y)
+      if (overlap(t, p, -2)) this.damagePlayer(t.kind === 'boss' ? t.contactDmg : t.dmg, t.x, t.y, p)
+    }
+  }
+
+  // Balas y contacto enemigo contra los objetivos aliados
+  _collideFriendlies() {
+    for (const f of this.friendlies) {
+      if (!f.alive) continue
+      for (const e of this.eBullets) {
+        if (e.alive && overlap(e, f, -2)) { e.alive = false; f.hit(e.damage * this.diff.enemyDmg * 0.7) }
+      }
+      if (f.hitCd > 0) continue
+      for (const e of this.enemies) {
+        if (e.alive && e.active && overlap(e, f, 2)) {
+          f.hit(e.dmg * this.diff.enemyDmg * (e.saboteur ? 1.4 : 0.8))
+          f.hitCd = 0.5
+          const a = Math.atan2(e.y - f.y, e.x - f.x)
+          e.kx += Math.cos(a) * 260; e.ky += Math.sin(a) * 260
+          break
+        }
+      }
+      for (const b of this.bosses) if (b.alive && !b.untargetable && overlap(b, f) && f.hitCd <= 0) { f.hit(b.contactDmg * 1.5); f.hitCd = 0.6 }
     }
   }
 
@@ -461,7 +814,7 @@ export default class Game {
     const T = e.T
     this.particles.burst(e.x, e.y, { count: 14, color: e.color, speedMax: 320, spark: true, lifeMax: 0.5 })
     this.particles.ring(e.x, e.y, { r1: e.r * 2.6, color: e.color, life: 0.25 })
-    if (e.type === 'kamikaze') this.explosion(e.x, e.y, 95, { playerDmg: T.dmg, enemyDmg: 60, color: '#ff8a00' })
+    if (e.type === 'kamikaze') this.explosion(e.x, e.y, 95, { playerDmg: T.dmg, enemyDmg: 60, friendlyDmg: T.dmg * 1.5, color: '#ff8a00' })
     if (T.split) for (let i = 0; i < 2; i++) this.spawnEnemy(T.split, e.x + rand(-12, 12), e.y + rand(-12, 12), { instant: true })
     if (e.carrier) this.dropPickup('core', e.x, e.y)
     if (selfDestruct) return
@@ -474,22 +827,37 @@ export default class Game {
     st.maxCombo = Math.max(st.maxCombo, st.combo)
     this.addScore(T.score)
     this.dropPickup('xp', e.x, e.y, T.xp)
-    const p = this.player
-    const healChance = p.hp / p.maxHp < 0.35 ? 0.06 : 0.025
+    let lowest = 1
+    for (const q of this.players) if (q.alive) lowest = Math.min(lowest, q.hp / q.maxHp)
+    const healChance = this.mods.has('noHeal') ? 0 : lowest < 0.35 ? 0.06 : 0.025
     const r = Math.random()
     if (r < healChance) this.dropPickup('heal', e.x, e.y)
     else if (r < healChance + 0.012) this.dropPickup('emp', e.x, e.y)
     else if (r < healChance + 0.018) this.dropPickup('magnet', e.x, e.y)
-    p.emp = Math.min(p.empMax, p.emp + 3.2 * p.empGain)
-    if (p.lifesteal) p.hp = Math.min(p.maxHp, p.hp + p.lifesteal)
+    for (const q of this.players) {
+      if (!q.alive) continue
+      q.emp = Math.min(q.empMax, q.emp + 3.2 * q.empGain)
+      if (q.lifesteal) q.hp = Math.min(q.maxHp, q.hp + q.lifesteal)
+    }
     this.director && this.director.onKill(e)
   }
 
   destroyStructure(s) {
+    if (s.type === 'cage') {
+      this.particles.burst(s.x, s.y, { count: 30, color: '#ffd166', speedMax: 300, spark: true })
+      this.particles.ring(s.x, s.y, { r1: 90, color: '#7CFF9A' })
+      this.floatText(s.x, s.y - 40, '¡LIBERADOS!', '#7CFF9A', 20)
+      this.audio.sfx('heal')
+      this.addScore(150)
+      for (let i = 0; i < 3; i++) this.dropPickup('xp', s.x, s.y, 4)
+      if (Math.random() < 0.5) this.dropPickup('heal', s.x, s.y)
+      this.director && this.director.onStructure(s)
+      return
+    }
     this.explosion(s.x, s.y, s.r * 2.2, { color: s.color })
     this.particles.burst(s.x, s.y, { count: 40, color: s.color, speedMax: 420, spark: true, lifeMax: 0.8 })
     this.shake(12, 0.4)
-    this.input.rumble(0.5, 0.5, 200)
+    this.rumbleAll(0.5, 0.5, 200)
     this.addScore(s.type === 'pod' ? 100 : 250)
     for (let i = 0; i < 3; i++) this.dropPickup('xp', s.x, s.y, 5)
     if (s.owner && s.owner.onPodDestroyed) s.owner.onPodDestroyed(s)
@@ -497,6 +865,20 @@ export default class Game {
   }
 
   killBoss(b) {
+    if (b.id === 'vagon') {
+      // los vagones del Expreso: explosión pequeña y recompensa menor
+      this.explosion(b.x, b.y, 110, { color: '#ff6a3d' })
+      this.particles.burst(b.x, b.y, { count: 30, color: '#c9b8a6', speedMax: 380, spark: true })
+      this.addScore(600)
+      for (let i = 0; i < 4; i++) this.dropPickup('xp', b.x + rand(-20, 20), b.y + rand(-20, 20), 6)
+      this.floatText(b.x, b.y - 40, '¡VAGÓN DESTRUIDO!', '#ffb08a', 18)
+      const loco = this.bosses.find((x) => x.id === 'expreso')
+      if (loco && loco.alive && !loco.shielded) {
+        this.banner('¡LOCOMOTORA EXPUESTA!', 'Ahora sí: dale con todo', '#ff6a3d', 2.2)
+        this.audio.sfx('objectiveDone')
+      }
+      return
+    }
     this.particles.burst(b.x, b.y, { count: 80, color: b.color, speedMax: 600, spark: true, lifeMax: 1.2, sizeMax: 5 })
     this.particles.burst(b.x, b.y, { count: 40, color: '#ffffff', speedMax: 300, lifeMax: 0.8 })
     for (let i = 0; i < 3; i++) this.particles.ring(b.x, b.y, { r1: 120 + i * 90, color: b.color, life: 0.5 + i * 0.2, width: 8 })
@@ -504,7 +886,7 @@ export default class Game {
     this.slowT = 1.2
     this.freezeT = 0.12
     this.audio.sfx('bossDie')
-    this.input.rumble(1, 1, 700)
+    this.rumbleAll(1, 1, 700)
     b.onDeath && b.onDeath()
     this.addScore(2500)
     for (let i = 0; i < 14; i++) this.dropPickup('xp', b.x + rand(-30, 30), b.y + rand(-30, 30), 8)
@@ -525,10 +907,10 @@ export default class Game {
     }
   }
 
-  damagePlayer(base, sx, sy) {
-    const p = this.player
-    if (!p.alive || p.inv > 0 || p.dashTime > 0 || this.state !== 'playing' || this.deathT > 0) return false
-    const amt = base * this.diff.enemyDmg
+  damagePlayer(base, sx, sy, p = this.player) {
+    if (!p || !p.alive || p.inv > 0 || p.dashTime > 0 || this.state !== 'playing' || this.deathT > 0) return false
+    let amt = base * this.diff.enemyDmg
+    if (p.reactive && p.reactiveT <= 0) { amt *= 0.5; p.reactiveT = 8; this.particles.ring(p.x, p.y, { r1: 50, color: '#7ad7ff', life: 0.3 }) }
     p.hp -= amt
     p.inv = 0.9
     p.flash = 0.2
@@ -539,7 +921,7 @@ export default class Game {
     this.hurtT = 0.35
     this.shake(10, 0.25)
     this.freezeT = 0.045
-    this.input.rumble(0.7, 0.4, 180)
+    p.ctrl.rumble(0.7, 0.4, 180)
     this.audio.sfx('hurt')
     this.particles.burst(p.x, p.y, { count: 14, color: '#ff4d6d', speedMax: 280, spark: true })
     if (sx !== undefined) {
@@ -547,20 +929,41 @@ export default class Game {
       p.vx += Math.cos(a) * 320
       p.vy += Math.sin(a) * 320
     }
-    if (p.hp <= 0) this.playerDie()
+    if (p.hp <= 0) this.playerDie(p)
     return true
   }
 
-  playerDie() {
-    const p = this.player
+  playerDie(p = this.player) {
+    if (this.medkits > 0 && !this.failReason) {
+      // Seguro antiembargo: vuelve con la mitad de la vida
+      this.medkits--
+      p.hp = Math.round(p.maxHp * 0.5)
+      p.inv = 2.5
+      this.empBlast(p.x, p.y, 260, 60, p)
+      this.floatText(p.x, p.y - 40, '¡SEGURO ANTIEMBARGO!', '#7CFF9A', 20)
+      this.banner('¡SEGURO ACTIVADO!', 'Esta vez te has librado', '#7CFF9A', 2)
+      return
+    }
     p.hp = 0
     p.alive = false
+    p.downed = this.coop
+    p.reviveT = 0
+    p.dashTime = 0
+    const col = p.pal.ui
+    this.particles.burst(p.x, p.y, { count: 60, color: col, speedMax: 500, spark: true, lifeMax: 1.2 })
+    this.shake(22, 0.8)
+    p.ctrl.rumble(1, 1, 600)
+    if (this.anyAlive()) {
+      // cooperativo: el compañero puede rescatarlo
+      this.particles.ring(p.x, p.y, { r1: 120, color: col, life: 0.4 })
+      this.audio.sfx('explode')
+      this.floatText(p.x, p.y - 30, '¡DERRIBADO!', '#ff4d6d', 20)
+      this.banner(`${p.pal.name} DERRIBADO`, 'Acércate a su nave para rescatarlo', '#ff4d6d', 2.4)
+      return
+    }
     this.deathT = 1.8
     this.slowT = 1.8
-    this.explosion(p.x, p.y, 120, { color: '#4ff0d0' })
-    this.particles.burst(p.x, p.y, { count: 60, color: '#4ff0d0', speedMax: 500, spark: true, lifeMax: 1.2 })
-    this.shake(22, 0.8)
-    this.input.rumble(1, 1, 600)
+    this.explosion(p.x, p.y, 120, { color: col })
     this.audio.music(null)
   }
 
@@ -569,8 +972,14 @@ export default class Game {
     this.particles.ring(x, y, { r1: radius, color: col, life: o.small ? 0.22 : 0.4, width: o.small ? 3 : 6 })
     this.particles.burst(x, y, { count: o.small ? 8 : 26, color: col, speedMax: radius * 4, lifeMax: o.small ? 0.3 : 0.6 })
     if (!o.small) { this.shake(8, 0.25); this.audio.sfx('explode') } else this.audio.sfx('pop')
-    const p = this.player
-    if (o.playerDmg && p.alive && dist2(p.x, p.y, x, y) < (radius + p.r) ** 2) this.damagePlayer(o.playerDmg, x, y)
+    if (o.playerDmg) {
+      for (const p of this.players) {
+        if (p.alive && dist2(p.x, p.y, x, y) < (radius + p.r) ** 2) this.damagePlayer(o.playerDmg, x, y, p)
+      }
+    }
+    if (o.friendlyDmg) {
+      for (const f of this.friendlies) if (f.alive && dist2(f.x, f.y, x, y) < (radius + f.r) ** 2) f.hit(o.friendlyDmg * this.diff.enemyDmg)
+    }
     if (o.enemyDmg) {
       for (const t of this._targets()) {
         if (t.alive && dist2(t.x, t.y, x, y) < (radius + t.r) ** 2) {
@@ -581,7 +990,7 @@ export default class Game {
     }
   }
 
-  empBlast(x, y, R, dmg) {
+  empBlast(x, y, R, dmg, owner = this.player) {
     this.particles.ring(x, y, { r1: R, life: 0.5, color: '#7ad7ff', width: 10 })
     this.particles.ring(x, y, { r1: R * 0.7, life: 0.4, color: '#ffffff', width: 4 })
     this.particles.burst(x, y, { count: 50, color: '#7ad7ff', speedMax: R * 2.5, lifeMax: 0.5, spark: true })
@@ -600,10 +1009,10 @@ export default class Game {
       }
     }
     if (cleared > 0) this.addScore(cleared * 2)
-    this.player.inv = Math.max(this.player.inv, 0.5)
+    owner.inv = Math.max(owner.inv, 0.5)
     this.shake(14, 0.4)
     this.freezeT = 0.06
-    this.input.rumble(0.9, 0.9, 320)
+    owner.ctrl.rumble(0.9, 0.9, 320)
     this.audio.sfx('emp')
   }
 
@@ -619,7 +1028,7 @@ export default class Game {
 
   gainXp(v) {
     const st = this.stats
-    st.xp += v
+    st.xp += this.mods.has('richXp') ? v * 1.5 : v
     while (st.xp >= st.xpNeed) {
       st.xp -= st.xpNeed
       st.level++
@@ -634,8 +1043,7 @@ export default class Game {
     return pk
   }
 
-  collect(pk) {
-    const p = this.player
+  collect(pk, p = this.player) {
     switch (pk.type) {
       case 'xp':
         this.gainXp(pk.value)
@@ -780,7 +1188,7 @@ export default class Game {
     this.banner('⚠ ALERTA ⚠', name, '#ff3b5c', 2.8)
     this.audio.sfx('warning')
     this.audio.music('boss', this.chapter ? this.chapter.transpose || 0 : 0)
-    this.input.rumble(0.4, 0.4, 500)
+    this.rumbleAll(0.4, 0.4, 500)
   }
 
   radio(speaker, text, delay = 0) {
@@ -862,24 +1270,33 @@ export default class Game {
     const ch = this.chapter
     const st = this.stats
     const p = this.player
+    const n = this.players.length
+    let hpK = 0
+    for (const q of this.players) hpK += Math.max(0, q.hp) / q.maxHp
     const timeBonus = Math.max(0, Math.round((ch.par * 1.5 - this.runTime) * 10))
-    const hpBonus = Math.round((p.hp / p.maxHp) * 1000)
+    const hpBonus = Math.round((hpK / n) * 1000)
     const total = st.score + Math.round((timeBonus + hpBonus) * this.diff.score)
     let grade = 100
-    grade -= Math.min(55, (st.damageTaken / p.maxHp) * 22)
+    grade -= Math.min(55, (st.damageTaken / n / p.maxHp) * 22)
     grade -= Math.max(0, ((this.runTime - ch.par) / ch.par) * 40)
     const rank = grade >= 88 ? 'S' : grade >= 72 ? 'A' : grade >= 52 ? 'B' : 'C'
     const wasDone = this.save.data.progress.campaignDone
-    const isBest = this.save.recordChapter(this.chapterIndex, this.diffId, rank, total, CHAPTERS.length)
-    const last = this.chapterIndex === CHAPTERS.length - 1
+    const rec = this.save.recordMission(ch, this.diffId, rank, total)
+    const ending = this.director && this.director.ending
+    if (ending) this.save.recordEnding(ending.id)
+    const last = !!ch.final
+    const scrap = this._awardScrap({ score: total, kills: st.kills, victory: true, rank })
     this.ui.showResult({
       type: 'victory',
       last,
-      unlockedNightmare: last && !wasDone,
+      ending,
+      unlockedNightmare: ch.id === 'torre' && !wasDone,
       rank,
-      isBest,
+      isBest: rec.isBest,
+      rewards: rec.rewards,
+      scrap,
       stats: [
-        ['Tiempo', `${Math.floor(this.runTime / 60)}:${String(Math.floor(this.runTime % 60)).padStart(2, '0')}`],
+        ['Tiempo', this._fmtRun()],
         ['Eliminaciones', st.kills],
         ['Combo máximo', `x${st.maxCombo}`],
         ['Daño recibido', Math.round(st.damageTaken)],
@@ -890,30 +1307,66 @@ export default class Game {
     })
   }
 
+  _fmtRun() {
+    return `${Math.floor(this.runTime / 60)}:${String(Math.floor(this.runTime % 60)).padStart(2, '0')}`
+  }
+
+  _awardScrap(o) {
+    let n = scrapForRun({ ...o, daily: this.mode === 'daily' }, this.save.data.meta.levels)
+    if (this.items && this.items.magnet) n = Math.round(n * 1.25)
+    this.save.addScrap(n)
+    return n
+  }
+
+  // Envía la marca al ranking global y avisa a la pantalla de resultados
+  _submitOnline(board) {
+    if (!this.online) return
+    const st = this.stats
+    this.ui.setOnlineStatus('Enviando al ranking global…')
+    this.online.submit({ board, score: Math.floor(st.score), wave: st.wave, kills: st.kills, time: Math.floor(this.runTime) })
+      .then((r) => {
+        const txt = r.improved ? `🌍 Puesto mundial #${r.rank} de ${r.total}` : `🌍 Tu mejor marca sigue siendo #${r.rank} de ${r.total}`
+        this.ui.setOnlineStatus(txt, true)
+      })
+      .catch(() => {
+        const s = this.online.status
+        this.ui.setOnlineStatus(s === 'disabled' ? 'Ranking global no disponible en este servidor.' : s === 'offline' ? 'Sin conexión: se enviará cuando vuelvas a estar en línea.' : 'No se pudo enviar la marca.')
+      })
+  }
+
   defeat() {
     this.state = 'result'
     this.audio.sfx('defeat')
     this.audio.music('menu')
     const st = this.stats
-    if (this.mode === 'endless') {
-      const rec = { name: (this.settings.name || 'Tibocs').slice(0, 16), score: st.score, wave: st.wave, diff: this.diffId, date: Date.now() }
-      const pos = this.save.addEndless(rec)
-      this.ui.showResult({
-        type: 'endless',
-        position: pos,
-        stats: [
-          ['Oleada alcanzada', st.wave],
-          ['Eliminaciones', st.kills],
-          ['Nivel', st.level],
-          ['Combo máximo', `x${st.maxCombo}`],
-          ['Tiempo', `${Math.floor(this.runTime / 60)}:${String(Math.floor(this.runTime % 60)).padStart(2, '0')}`],
-          ['Puntuación', st.score, true],
-        ],
-      })
+    if (this.mode === 'endless' || this.mode === 'daily') {
+      const scrap = this._awardScrap({ score: st.score, kills: st.kills, wave: st.wave })
+      const stats = [
+        ['Oleada alcanzada', st.wave],
+        ['Eliminaciones', st.kills],
+        ['Nivel', st.level],
+        ['Combo máximo', `x${st.maxCombo}`],
+        ['Tiempo', this._fmtRun()],
+        ['Puntuación', st.score, true],
+      ]
+      if (this.mode === 'daily') {
+        const isBest = this.save.recordDaily(this.daily.date, st.score)
+        this.ui.showResult({ type: 'daily', isBest, best: this.save.data.daily.best, scrap, stats, online: true })
+        this._submitOnline(boardDaily(this.daily.date))
+      } else {
+        const name = (this.settings.name || 'Tibocs').slice(0, 16)
+        const rec = { name: this.coop ? `${name} + J2` : name, score: st.score, wave: st.wave, diff: this.diffId, date: Date.now(), coop: this.coop }
+        const pos = this.save.addEndless(rec)
+        this.ui.showResult({ type: 'endless', position: pos, scrap, stats, online: !this.coop, coop: this.coop })
+        if (!this.coop) this._submitOnline(boardEndless(this.diffId))
+      }
     } else {
+      const scrap = this._awardScrap({ score: st.score, kills: st.kills })
       this.ui.showResult({
         type: 'defeat',
-        canCheckpoint: !!this.checkpoint && this.director && this.director.pastCheckpoint,
+        scrap,
+        reason: this.failReason,
+        canCheckpoint: !this.failReason && !!this.checkpoint && this.director && this.director.pastCheckpoint,
         stats: [
           ['Eliminaciones', st.kills],
           ['Nivel', st.level],
@@ -941,14 +1394,20 @@ export default class Game {
     cam.apply(ctx, dpr)
     ctx.drawImage(this.arena.floor, 0, 0)
 
+    this._drawZones(ctx)
+    this._drawPools(ctx)
     this._drawTelegraphs(ctx)
+    for (const f of this.friendlies) f.drawPath(ctx)
 
     for (const pk of this.pickups) if (cam.inView(pk.x, pk.y, 30)) pk.draw(ctx)
     for (const o of this.obstacles) if (cam.inView(o.x, o.y, o.r + 20)) drawObstacle(ctx, o, this.theme, this.time)
     for (const s of this.structures) if (cam.inView(s.x, s.y, s.r + 40)) s.draw(ctx)
     for (const e of this.enemies) if (cam.inView(e.x, e.y, e.r + 30) || e.type === 'sniper') e.draw(ctx)
     for (const b of this.bosses) b.draw(ctx)
-    this.player.draw(ctx)
+    for (const f of this.friendlies) f.draw(ctx)
+    for (const a of this.allies) a.draw(ctx)
+    for (const q of this.players) if (q.downed) this._drawDowned(ctx, q)
+    for (const q of this.players) q.draw(ctx)
 
     this._drawLasers(ctx)
 
@@ -962,10 +1421,10 @@ export default class Game {
     this._drawTexts(ctx)
 
     // apuntado con mando / táctil
-    const p = this.player
-    if (p.alive && this.input.device !== 'kb' && this.state === 'playing') {
+    for (const p of this.players) {
+      if (!p.alive || p.ctrl.mouseAim || this.state !== 'playing') continue
       ctx.save()
-      ctx.strokeStyle = 'rgba(95,247,255,0.55)'
+      ctx.strokeStyle = `rgba(${p.pal.aura},0.6)`
       ctx.lineWidth = 2
       const ax = p.x + Math.cos(p.aim) * 120, ay = p.y + Math.sin(p.aim) * 120
       ctx.beginPath()
@@ -975,9 +1434,109 @@ export default class Game {
       ctx.beginPath(); ctx.moveTo(p.x + Math.cos(p.aim) * 30, p.y + Math.sin(p.aim) * 30); ctx.lineTo(ax, ay); ctx.stroke()
       ctx.restore()
     }
+    if (this.coop) {
+      ctx.save()
+      ctx.textAlign = 'center'
+      ctx.font = '800 12px "Bahnschrift","Segoe UI",sans-serif'
+      for (const p of this.players) {
+        if (!p.alive) continue
+        ctx.fillStyle = p.pal.ui
+        ctx.fillText(p.slot === 0 ? 'J1' : 'J2', p.x, p.y - 30)
+      }
+      ctx.restore()
+    }
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     drawHUD(ctx, this)
+  }
+
+  _drawZones(ctx) {
+    for (const z of this.zones) {
+      const k = Math.min(1, z.progress / z.need)
+      ctx.save()
+      ctx.translate(z.x, z.y)
+      const col = z.done ? '124,255,154' : z.contested ? '255,77,109' : '79,240,208'
+      ctx.fillStyle = `rgba(${col},${z.done ? 0.12 : 0.08 + (z.active ? 0.06 : 0)})`
+      circle(ctx, 0, 0, z.r); ctx.fill()
+      ctx.strokeStyle = `rgba(${col},0.8)`
+      ctx.lineWidth = 3
+      if (!z.done) { ctx.setLineDash([12, 8]); ctx.lineDashOffset = -z.t * 30 }
+      circle(ctx, 0, 0, z.r); ctx.stroke()
+      ctx.setLineDash([])
+      if (!z.done && k > 0) {
+        ctx.strokeStyle = `rgb(${col})`
+        ctx.lineWidth = 8
+        ctx.beginPath(); ctx.arc(0, 0, z.r - 8, -Math.PI / 2, -Math.PI / 2 + TAU * k); ctx.stroke()
+      }
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.font = '800 14px "Bahnschrift","Segoe UI",sans-serif'
+      ctx.fillStyle = `rgb(${col})`
+      ctx.fillText(z.done ? '✓' : z.contested ? '¡DISPUTADA!' : z.active ? `${Math.floor(k * 100)}%` : 'ENTRA AQUÍ', 0, 0)
+      ctx.restore()
+    }
+  }
+
+  _drawPools(ctx) {
+    for (const pl of this.pools) {
+      const fade = Math.min(1, pl.t / 0.2, (pl.dur - pl.t) / 0.4)
+      ctx.save()
+      ctx.globalAlpha = Math.max(0, fade)
+      if (pl.steam) {
+        ctx.globalCompositeOperation = 'lighter'
+        for (let i = 0; i < 6; i++) {
+          const a = i + pl.t * 1.5
+          ctx.fillStyle = `rgba(${pl.color},0.14)`
+          circle(ctx, pl.x + Math.cos(a) * pl.r * 0.35, pl.y + Math.sin(a * 1.3) * pl.r * 0.35, pl.r * 0.7); ctx.fill()
+        }
+      } else {
+        ctx.fillStyle = `rgba(${pl.color},0.22)`
+        circle(ctx, pl.x, pl.y, pl.r); ctx.fill()
+        ctx.strokeStyle = `rgba(${pl.color},0.8)`
+        ctx.lineWidth = 3
+        ctx.stroke()
+        if (pl.label) {
+          ctx.textAlign = 'center'
+          ctx.font = '900 16px "Bahnschrift","Segoe UI",sans-serif'
+          ctx.fillStyle = `rgba(${pl.color},0.9)`
+          ctx.fillText(pl.label, pl.x, pl.y + 5)
+        }
+      }
+      ctx.restore()
+    }
+  }
+
+  _drawDowned(ctx, p) {
+    const t = this.time
+    ctx.save()
+    ctx.translate(p.x, p.y)
+    ctx.globalAlpha = 0.55 + Math.sin(t * 6) * 0.2
+    ctx.strokeStyle = p.pal.ui
+    ctx.lineWidth = 2
+    ctx.setLineDash([6, 6])
+    ctx.lineDashOffset = -t * 30
+    circle(ctx, 0, 0, 85); ctx.stroke()
+    ctx.setLineDash([])
+    ctx.globalAlpha = 1
+    ctx.rotate(t * 0.6)
+    ctx.fillStyle = 'rgba(60,60,70,0.9)'
+    ctx.strokeStyle = p.pal.ui
+    ctx.beginPath()
+    ctx.moveTo(18, 0); ctx.lineTo(-7, 12); ctx.lineTo(-11, 10); ctx.lineTo(-6, 0); ctx.lineTo(-11, -10); ctx.lineTo(-7, -12)
+    ctx.closePath(); ctx.fill(); ctx.stroke()
+    ctx.rotate(-t * 0.6)
+    if (p.reviveT > 0) {
+      ctx.strokeStyle = '#7CFF9A'
+      ctx.lineWidth = 5
+      ctx.beginPath()
+      ctx.arc(0, 0, 30, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, p.reviveT / 2))
+      ctx.stroke()
+    }
+    ctx.textAlign = 'center'
+    ctx.font = '800 12px "Bahnschrift","Segoe UI",sans-serif'
+    ctx.fillStyle = '#fff'
+    ctx.fillText(p.reviveT > 0 ? 'RESCATANDO…' : 'SOS', 0, -42)
+    ctx.restore()
   }
 
   _drawTelegraphs(ctx) {

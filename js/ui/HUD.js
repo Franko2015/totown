@@ -1,6 +1,7 @@
 import { TAU, clamp, fmtTime, fmtNum, roundRect, circle, mulberry32 } from '../engine/util.js'
 import { drawPortrait } from './Portraits.js'
 import { SPEAKERS } from '../data/chapters.js'
+import { buttonName } from '../engine/Input.js'
 
 const F = (size, w = 700) => `${w} ${size}px "Bahnschrift","Segoe UI",system-ui,sans-serif`
 
@@ -8,6 +9,68 @@ const PROMPT = {
   kb: { dash: 'ESPACIO', emp: 'Q' },
   pad: { dash: 'A', emp: 'RB' },
   touch: { dash: '', emp: '' },
+}
+
+// Textos de los botones según el dispositivo y la reasignación de ese mando
+function promptsFor(g, p) {
+  const c = p.ctrl
+  const dev = c.device
+  if (dev !== 'pad') return PROMPT[dev] || PROMPT.kb
+  const s = c.state || g.input.primary
+  if (!s) return PROMPT.pad
+  return { dash: buttonName(s.map.dash[0], s.standard), emp: buttonName(s.map.emp[0], s.standard) }
+}
+
+function drawPlayerPanel(ctx, g, p, x0, y0, compact) {
+  const st = g.stats
+  const h = compact ? 78 : 96
+  ctx.fillStyle = 'rgba(6,5,16,0.72)'
+  roundRect(ctx, x0 - 10, y0 - 8, 300, h, 14); ctx.fill()
+  if (g.coop) {
+    ctx.strokeStyle = p.pal.ui + '88'
+    ctx.lineWidth = 1.5
+    ctx.stroke()
+  }
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'alphabetic'
+  ctx.font = F(13, 800)
+  ctx.fillStyle = p.pal.ui
+  const label = g.coop ? (p.slot === 0 ? `J1 · ${(g.settings.name || 'TIBOCS').toUpperCase().slice(0, 10)}` : 'J2') : 'TIBOCS'
+  ctx.fillText(label, x0, y0 + 10)
+  ctx.fillStyle = '#ffd166'
+  if (p.slot === 0) ctx.fillText(`NV ${st.level}`, x0 + ctx.measureText(label).width + 12, y0 + 10)
+  ctx.textAlign = 'right'
+  ctx.fillStyle = p.alive ? '#ffffff' : '#ff4d6d'
+  ctx.fillText(p.alive ? `${Math.ceil(p.hp)} / ${Math.round(p.maxHp)}` : p.downed ? 'DERRIBADO' : 'CAÍDO', x0 + 280, y0 + 10)
+
+  const hpY = y0 + 17, hpW = 280
+  bar(ctx, x0, hpY, hpW, 14, p.hpGhost / p.maxHp, 'rgba(255,255,255,0.55)')
+  const hpPct = Math.max(0, p.hp / p.maxHp)
+  const hpCol = hpPct > 0.5 ? '#46e08a' : hpPct > 0.25 ? '#ffb347' : '#ff4d6d'
+  if (hpPct > 0) {
+    ctx.fillStyle = hpCol
+    roundRect(ctx, x0, hpY, Math.max(14, hpW * hpPct), 14, 7); ctx.fill()
+  }
+  ctx.strokeStyle = 'rgba(0,0,0,0.45)'
+  ctx.lineWidth = 1.5
+  for (let v = 25; v < p.maxHp; v += 25) {
+    const xx = x0 + (v / p.maxHp) * hpW
+    ctx.beginPath(); ctx.moveTo(xx, hpY + 2); ctx.lineTo(xx, hpY + 12); ctx.stroke()
+  }
+  if (p.slot === 0) bar(ctx, x0, hpY + 20, hpW, 5, st.xp / st.xpNeed, '#5fd3ff')
+
+  const pr = promptsFor(g, p)
+  const r = compact ? 13 : 16
+  const iy = y0 + (compact ? 52 : 64)
+  const dashPct = 1 - Math.max(0, p.dashT) / p.dashCd
+  abilityIcon(ctx, x0 + 20, iy, r, dashPct, p.dashT <= 0, '⇶', p.pal.ui, compact ? '' : pr.dash)
+  abilityIcon(ctx, x0 + 60, iy, r, p.emp / p.empMax, p.emp >= p.empMax, 'ϟ', '#7ad7ff', compact ? '' : pr.emp)
+  if (p.emp >= p.empMax) {
+    ctx.font = F(12, 800)
+    ctx.textAlign = 'left'
+    ctx.fillStyle = `rgba(122,215,255,${0.6 + Math.sin(g.time * 8) * 0.4})`
+    ctx.fillText(compact ? `EMP LISTO (${pr.emp})` : '¡EMP LISTO!', x0 + 86, iy + 4)
+  }
 }
 
 function wrap(ctx, text, maxW) {
@@ -69,7 +132,7 @@ export function drawHUD(ctx, g) {
   const st = g.stats
 
   // viñetas de daño / vida baja
-  const low = p.hp / p.maxHp < 0.3 && p.alive
+  const low = g.players.some((q) => q.alive && q.hp / q.maxHp < 0.3)
   if (g.hurtT > 0 || low) {
     const a = g.hurtT > 0 ? g.hurtT / 0.35 * 0.5 : 0.18 + Math.sin(g.time * 6) * 0.1
     const v = ctx.createRadialGradient(W0 / 2, H0 / 2, Math.min(W0, H0) * 0.35, W0 / 2, H0 / 2, Math.max(W0, H0) * 0.75)
@@ -90,47 +153,9 @@ export function drawHUD(ctx, g) {
   ctx.save()
   ctx.scale(s, s)
 
-  // ---------- Panel del jugador (arriba izquierda) ----------
-  const x0 = 20, y0 = 18
-  ctx.fillStyle = 'rgba(6,5,16,0.72)'
-  roundRect(ctx, x0 - 10, y0 - 8, 300, 96, 14); ctx.fill()
-  ctx.textAlign = 'left'
-  ctx.textBaseline = 'alphabetic'
-  ctx.font = F(13, 800)
-  ctx.fillStyle = '#4ff0d0'
-  ctx.fillText('TIBOCS', x0, y0 + 10)
-  ctx.fillStyle = '#ffd166'
-  ctx.fillText(`NV ${st.level}`, x0 + 62, y0 + 10)
-  ctx.textAlign = 'right'
-  ctx.fillStyle = '#ffffff'
-  ctx.fillText(`${Math.ceil(p.hp)} / ${Math.round(p.maxHp)}`, x0 + 280, y0 + 10)
-
-  const hpY = y0 + 17, hpW = 280
-  bar(ctx, x0, hpY, hpW, 14, g.hpGhost / p.maxHp, 'rgba(255,255,255,0.55)')
-  const hpPct = p.hp / p.maxHp
-  const hpCol = hpPct > 0.5 ? '#46e08a' : hpPct > 0.25 ? '#ffb347' : '#ff4d6d'
-  if (hpPct > 0) {
-    ctx.fillStyle = hpCol
-    roundRect(ctx, x0, hpY, Math.max(14, hpW * hpPct), 14, 7); ctx.fill()
-  }
-  ctx.strokeStyle = 'rgba(0,0,0,0.45)'
-  ctx.lineWidth = 1.5
-  for (let v = 25; v < p.maxHp; v += 25) {
-    const xx = x0 + (v / p.maxHp) * hpW
-    ctx.beginPath(); ctx.moveTo(xx, hpY + 2); ctx.lineTo(xx, hpY + 12); ctx.stroke()
-  }
-  bar(ctx, x0, hpY + 20, hpW, 5, st.xp / st.xpNeed, '#5fd3ff')
-
-  const pr = PROMPT[g.input.device] || PROMPT.kb
-  const dashPct = 1 - Math.max(0, p.dashT) / p.dashCd
-  abilityIcon(ctx, x0 + 20, y0 + 64, 16, dashPct, p.dashT <= 0, '⇶', '#4ff0d0', pr.dash)
-  abilityIcon(ctx, x0 + 64, y0 + 64, 16, p.emp / p.empMax, p.emp >= p.empMax, 'ϟ', '#7ad7ff', pr.emp)
-  if (p.emp >= p.empMax) {
-    ctx.font = F(12, 800)
-    ctx.textAlign = 'left'
-    ctx.fillStyle = `rgba(122,215,255,${0.6 + Math.sin(g.time * 8) * 0.4})`
-    ctx.fillText('¡EMP LISTO!', x0 + 90, y0 + 68)
-  }
+  // ---------- Panel de cada jugador (arriba izquierda) ----------
+  drawPlayerPanel(ctx, g, p, 20, 18, false)
+  if (g.players[1]) drawPlayerPanel(ctx, g, g.players[1], 20, 124, true)
 
   // ---------- Objetivo (arriba centro) ----------
   const info = g.director ? g.director.hud() : null
@@ -144,7 +169,7 @@ export function drawHUD(ctx, g) {
     ctx.fillStyle = g.theme ? g.theme.accent : '#4fc3f7'
     ctx.fillText(info.label, W / 2, oy + 17)
     ctx.font = F(17, 700)
-    ctx.fillStyle = '#ffffff'
+    ctx.fillStyle = info.urgent ? (Math.floor(g.time * 4) % 2 ? '#ff4d6d' : '#ffffff') : '#ffffff'
     const txt = info.count ? `${info.text}  ·  ${info.count}` : info.text
     ctx.fillText(txt, W / 2, oy + 38)
     if (hasBar) bar(ctx, ox + 20, oy + 48, ow - 40, 5, info.pct, g.theme ? g.theme.accent : '#4fc3f7')
@@ -183,11 +208,12 @@ export function drawHUD(ctx, g) {
     ctx.font = F(16, 800)
     ctx.fillStyle = '#ff6b81'
     ctx.fillText(grp.name, bx, by - 10)
-    const shielded = grp.members.some((b) => b.alive && b.shielded)
+    const sh = grp.members.find((b) => b.alive && b.shielded)
+    const shielded = !!sh
     ctx.textAlign = 'right'
     ctx.font = F(12, 700)
     ctx.fillStyle = shielded ? '#7ffff0' : 'rgba(255,255,255,0.6)'
-    ctx.fillText(shielded ? '⛨ BLINDADO — destruye las cápsulas' : grp.title, bx + bw, by - 10)
+    ctx.fillText(shielded ? sh.shieldText || '⛨ BLINDADO — destruye las cápsulas' : grp.title, bx + bw, by - 10)
     const pct = (hp / max) * fillK
     bar(ctx, bx, by, bw, 14, pct, shielded ? '#5a8f9a' : '#ff3b5c')
     // marcas de fase
@@ -259,9 +285,10 @@ export function drawHUD(ctx, g) {
   ctx.restore()
 
   // ---------- Mira (teclado/ratón) ----------
-  if (g.input.device === 'kb' && g.state === 'playing' && p.alive) {
+  const mp = g.players.find((q) => q.ctrl.mouseAim)
+  if (mp && g.state === 'playing' && mp.alive) {
     const mx = g.input.mouse.x, my = g.input.mouse.y
-    const ready = p.fireT <= 0
+    const ready = mp.fireT <= 0
     ctx.save()
     ctx.strokeStyle = 'rgba(0,0,0,0.6)'
     ctx.lineWidth = 4
@@ -288,6 +315,8 @@ function drawOffscreen(ctx, g) {
   for (const s of g.structures) if (s.alive && s.objective) targets.push([s, g.theme ? g.theme.accent : '#fff'])
   for (const pk of g.pickups) if (pk.type === 'core') targets.push([pk, '#ffd166'])
   for (const e of g.enemies) if (e.carrier) targets.push([e, '#ffd166'])
+  for (const z of g.zones) if (!z.done) targets.push([z, '#4ff0d0'])
+  for (const f of g.friendlies) if (f.alive) targets.push([f, '#7CFF9A'])
   if (!targets.length) return
   const W = g.width, H = g.height, m = 34
   for (const [t, col] of targets) {

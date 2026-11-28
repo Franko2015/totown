@@ -79,8 +79,9 @@ export class Volt extends Twin {
     if (!prevWarn && this.linkWarn) g.audio.sfx('telegraph')
     const tw = this.twin
     if (tw && tw.alive && tw.active && this.linkActive) {
-      const p = g.player
-      if (p.alive && segCircle(this.x, this.y, tw.x, tw.y, p.x, p.y, p.r + 5)) g.damagePlayer(14, p.x, p.y)
+      for (const p of g.players) {
+        if (p.alive && segCircle(this.x, this.y, tw.x, tw.y, p.x, p.y, p.r + 5)) g.damagePlayer(14, p.x, p.y, p)
+      }
     }
   }
 
@@ -164,8 +165,9 @@ export class Ohm extends Twin {
   stomp() {
     const g = this.game
     this.ring(this.phase > 1 ? 24 : 18, 230, { damage: 12, color: '#ffe14d', r: 6 }, rand(0, TAU))
-    const p = g.player
-    if (Math.hypot(p.x - this.x, p.y - this.y) < 150 + p.r) g.damagePlayer(22, this.x, this.y)
+    for (const p of g.players) {
+      if (p.alive && Math.hypot(p.x - this.x, p.y - this.y) < 150 + p.r) g.damagePlayer(22, this.x, this.y, p)
+    }
     g.particles.ring(this.x, this.y, { r1: 160, color: '#ffe14d', width: 6, life: 0.35 })
     g.particles.burst(this.x, this.y, { count: 24, color: '#fff27a', speedMax: 380, spark: true })
     g.shake(10, 0.3)

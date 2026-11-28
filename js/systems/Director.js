@@ -1,4 +1,4 @@
-import { CHAPTERS } from '../data/chapters.js'
+import { CHAPTERS, checkCond } from '../data/chapters.js'
 import { getDifficulty } from '../data/difficulty.js'
 import { spawnBoss, BOSS_INFO, BOSS_ORDER } from '../entities/bosses/index.js'
 import { THEMES } from './Arena.js'
@@ -27,22 +27,24 @@ class Spawner {
 }
 
 // ----------------------------------------------------------------------------
-// Modo historia: una secuencia de pasos (diálogos, objetivos, jefe, victoria).
+// Modo historia: una secuencia de pasos (diálogos, objetivos, jefe, final).
 // ----------------------------------------------------------------------------
 export class StoryDirector {
-  constructor(game, index, opts = {}) {
+  constructor(game, mission, opts = {}) {
     this.game = game
-    this.index = index
-    this.ch = CHAPTERS[index]
-    this.accent = THEMES[this.ch.theme].accent
+    this.ch = mission
+    this.camp = opts.camp || {}
+    this.accent = THEMES[mission.theme] ? THEMES[mission.theme].accent : '#4fc3f7'
     this.steps = this._build()
     this.i = -1
     this.step = null
     this.objective = null
     this.spawner = null
-    this.bossName = BOSS_INFO[this.ch.boss].name
+    this.bossName = mission.boss ? BOSS_INFO[mission.boss].name : ''
     this.checkpointStep = this.steps.findIndex((s) => s.type === 'bossWarning')
-    if (opts.fromCheckpoint) this.i = this.checkpointStep - 1
+    this.hazardT = 4
+    this.ending = null
+    if (opts.fromCheckpoint && this.checkpointStep >= 0) this.i = this.checkpointStep - 1
   }
 
   _build() {
@@ -50,20 +52,23 @@ export class StoryDirector {
     const s = []
     s.push({ type: 'title' })
     if (ch.intro) s.push({ type: 'dialogue', lines: ch.intro })
-    if (this.index > 0) s.push({ type: 'bonus', count: Math.min(4, this.index) })
-    for (const o of ch.objectives) s.push({ type: 'objective', o })
+    if (ch.bonus) s.push({ type: 'bonus', count: ch.bonus })
+    for (const o of ch.objectives) if (checkCond(o.if, this.camp)) s.push({ type: 'objective', o })
     s.push({ type: 'clear' })
-    s.push({ type: 'bossWarning' })
-    s.push({ type: 'dialogue', lines: ch.bossIntro })
-    s.push({ type: 'boss' })
-    s.push({ type: 'wait', dur: 2.4 })
-    s.push({ type: 'dialogue', lines: ch.outro })
-    if (ch.epilogue) s.push({ type: 'dialogue', lines: ch.epilogue, narr: true })
+    if (ch.boss) {
+      s.push({ type: 'bossWarning' })
+      if (ch.bossIntro) s.push({ type: 'dialogue', lines: ch.bossIntro })
+      s.push({ type: 'boss' })
+    }
+    s.push({ type: 'wait', dur: ch.boss ? 2.4 : 1.2 })
+    if (ch.outro) s.push({ type: 'dialogue', lines: ch.outro })
+    if (ch.endings) s.push({ type: 'ending' })
     s.push({ type: 'victory' })
     return s
   }
 
-  get pastCheckpoint() { return this.i >= this.checkpointStep }
+  get pastCheckpoint() { return this.checkpointStep >= 0 && this.i >= this.checkpointStep }
+  get active() { const t = this.step && this.step.type; return t === 'objective' || t === 'boss' || t === 'clear' || t === 'bossWarning' }
 
   next() {
     this.i++
@@ -75,20 +80,20 @@ export class StoryDirector {
     const g = this.game
     switch (st.type) {
       case 'title':
-        g.banner(`CAPÍTULO ${this.ch.num}`, this.ch.title, this.accent, 3)
+        g.banner(this.ch.side ? `MISIÓN SECUNDARIA ${this.ch.num}` : `MISIÓN ${this.ch.num}`, this.ch.title, this.accent, 3)
         st.t = 1.8
         break
       case 'dialogue':
         g.openDialogue(st.lines, () => this.next(), { narr: !!st.narr })
         break
       case 'bonus':
-        g.grantLevelUps(st.count, 'Equipamiento de la Resistencia', 'Nora te manda piezas para el Chispa')
+        g.grantLevelUps(st.count, 'Equipamiento de la Resistencia', 'Maya te manda piezas para el Chispa')
         break
       case 'objective':
         this._startObjective(st.o)
         break
       case 'clear':
-        this.objective = null
+        this._endObjective()
         g.clearEnemies()
         st.t = 1.2
         break
@@ -98,6 +103,7 @@ export class StoryDirector {
         st.t = 2.8
         break
       case 'boss':
+        if (this.ch.bossScale) g.bossScale = this.ch.bossScale
         spawnBoss(g, this.ch.boss)
         g.banner(this.bossName, BOSS_INFO[this.ch.boss].title, '#ff4d6d', 2.6)
         g.audio.sfx('roar')
@@ -106,30 +112,63 @@ export class StoryDirector {
       case 'wait':
         st.t = st.dur
         break
+      case 'ending': {
+        const camp = g.save.campaign
+        const e = this.ch.endings.find((x) => checkCond(x.cond, camp)) || this.ch.endings[this.ch.endings.length - 1]
+        this.ending = e
+        g.audio.music('calm', 0)
+        g.openDialogue(e.lines, () => this.next(), { narr: true })
+        break
+      }
       case 'victory':
         g.victory()
         break
     }
   }
 
+  _endObjective() {
+    const g = this.game
+    this.objective = null
+    g.zones.length = 0
+    g.friendlies.length = 0
+  }
+
   _startObjective(o) {
     const g = this.game
-    this.objective = { kind: o.kind, text: o.text, progress: 0, target: o.target || 0, done: false }
+    const W = g.world.w, H = g.world.h
+    this._endObjective()
+    this.objective = { kind: o.kind, text: o.text, progress: 0, target: o.target || 0, done: false, o }
+    const ob = this.objective
     this.spawner = new Spawner(g, o.spawn)
     this.carrierChance = o.carrierChance || 0.18
-    if (o.kind === 'destroy') {
-      for (const [fx, fy] of o.positions) g.addStructure(o.structure, fx * g.world.w, fy * g.world.h, { objective: true })
-      this.objective.target = o.positions.length
+    if (o.kind === 'destroy' || o.kind === 'rescue') {
+      for (const [fx, fy] of o.positions) g.addStructure(o.structure, fx * W, fy * H, { objective: true })
+      ob.target = o.positions.length
+    } else if (o.kind === 'defend') {
+      ob.friendly = g.addFriendly(o.friendly || 'shelter', o.pos[0] * W, o.pos[1] * H, { label: o.label })
+    } else if (o.kind === 'escort') {
+      const path = o.path.map(([fx, fy]) => [fx * W, fy * H])
+      ob.friendly = g.addFriendly(o.friendly || 'truck', path[0][0], path[0][1], { label: o.label, path })
+      ob.target = 100
+      // los jugadores empiezan junto al vehículo
+      for (const [i, p] of g.players.entries()) { p.x = path[0][0] + 70 + i * 40; p.y = path[0][1] - 40; p.vx = p.vy = 0 }
+      g.camera.center(path[0][0], path[0][1])
+    } else if (o.kind === 'capture') {
+      for (const [fx, fy] of o.zones) g.addZone({ x: fx * W, y: fy * H, r: 95, need: o.time || 6 })
+      ob.target = o.zones.length
+      if (o.timeLimit) ob.timeLeft = o.timeLimit * (g.coop ? 1 : 1)
     }
-    if (o.radio) o.radio.forEach(([sp, text], i) => g.radio(sp, text, i === 0 ? 2.5 : 6))
+    if (o.radio) o.radio.forEach(([sp, text, cond], i) => { if (checkCond(cond, g.save.campaign)) g.radio(sp, text, i === 0 ? 2.5 : 6) })
     g.banner('NUEVO OBJETIVO', o.text, this.accent, 2.6)
     g.audio.sfx('objective')
   }
 
   _spawnOpts() {
     const ob = this.objective
-    if (!ob || ob.kind !== 'collect') return {}
+    if (!ob) return {}
     const g = this.game
+    if ((ob.kind === 'defend' || ob.kind === 'escort') && ob.friendly && ob.friendly.alive && Math.random() < (ob.o.saboteur || 0.3)) return { saboteur: true }
+    if (ob.kind !== 'collect') return {}
     const carriers = g.enemies.filter((e) => e.carrier).length
     const onField = g.pickups.filter((p) => p.type === 'core').length
     const needed = ob.target - ob.progress - onField - carriers
@@ -137,10 +176,21 @@ export class StoryDirector {
     return {}
   }
 
+  _hazards(dt) {
+    const hz = this.ch.hazard
+    if (!hz || !this.active) return
+    this.hazardT -= dt
+    if (this.hazardT <= 0) {
+      this.hazardT = hz.every * (0.8 + Math.random() * 0.4) / (this.step.type === 'boss' ? 0.8 : 1)
+      this.game.hazard(hz.type)
+    }
+  }
+
   update(dt) {
     const st = this.step
     const g = this.game
     if (!st) return
+    this._hazards(dt)
     switch (st.type) {
       case 'title':
       case 'clear':
@@ -154,7 +204,13 @@ export class StoryDirector {
         break
       case 'objective': {
         const ob = this.objective
-        if (ob.kind === 'survive') ob.progress = Math.min(ob.target, ob.progress + dt)
+        if (ob.kind === 'survive' || ob.kind === 'defend') ob.progress = Math.min(ob.target, ob.progress + dt)
+        if (ob.kind === 'escort' && ob.friendly) ob.progress = ob.friendly.arrived ? 100 : Math.floor(ob.friendly.progress * 100)
+        if (ob.kind === 'capture') ob.progress = g.zones.filter((z) => z.done).length
+        if (!ob.done && ob.timeLeft !== undefined) {
+          ob.timeLeft -= dt
+          if (ob.timeLeft <= 0) { g.fail('¡Se acabó el tiempo!'); return }
+        }
         const ramp = ob.target ? ob.progress / ob.target : 0
         if (!ob.done) this.spawner.update(dt, ramp, () => this._spawnOpts())
         if (!ob.done && ob.progress >= ob.target) {
@@ -163,6 +219,7 @@ export class StoryDirector {
           g.banner('OBJETIVO COMPLETADO', '', '#7CFF9A', 2)
           g.audio.sfx('objectiveDone')
           g.addScore(500)
+          for (const s of g.structures) if (s.objective && s.type === 'cage') s.alive = false
         }
         if (ob.done) {
           this.doneT -= dt
@@ -188,28 +245,42 @@ export class StoryDirector {
 
   onStructure(s) {
     const ob = this.objective
-    if (s.objective && ob && ob.kind === 'destroy' && !ob.done) ob.progress++
+    if (s.objective && ob && (ob.kind === 'destroy' || ob.kind === 'rescue') && !ob.done) ob.progress++
+  }
+
+  onFriendlyLost(f) {
+    const ob = this.objective
+    if (!ob || ob.done || ob.friendly !== f) return
+    this.game.fail(ob.kind === 'escort' ? `¡Han destruido ${f.label ? 'el ' + f.label.toLowerCase() : 'el convoy'}!` : `¡Han destruido ${f.label ? 'la ' + f.label.toLowerCase() : 'el refugio'}!`)
   }
 
   hud() {
-    const label = `CAP. ${this.ch.num} · ${this.ch.title.toUpperCase()}`
+    const label = `${this.ch.side ? 'SECUNDARIA' : 'MISIÓN'} ${this.ch.num} · ${this.ch.title.toUpperCase()}`
     const g = this.game
     const st = this.step
     if (st && st.type === 'boss' && g.bossGroup) return { label, text: `Derrota a ${g.bossGroup.name}` }
     if (st && st.type === 'bossWarning') return { label, text: '¡Algo enorme se acerca!' }
     const ob = this.objective
     if (!ob) return { label, text: st && st.type === 'title' ? 'Preparando el Chispa...' : '' }
-    if (ob.kind === 'survive') return { label, text: ob.text, count: fmtTime(Math.ceil(ob.target - ob.progress)), pct: ob.progress / ob.target }
-    return { label, text: ob.text, count: `${Math.min(ob.progress, ob.target)}/${ob.target}`, pct: ob.progress / ob.target }
+    const pct = ob.target ? ob.progress / ob.target : 0
+    if (ob.kind === 'survive' || ob.kind === 'defend') return { label, text: ob.text, count: fmtTime(Math.ceil(ob.target - ob.progress)), pct }
+    if (ob.kind === 'escort') return { label, text: ob.text, count: `${ob.progress}%`, pct }
+    const base = { label, text: ob.text, count: `${Math.min(ob.progress, ob.target)}/${ob.target}`, pct }
+    if (ob.timeLeft !== undefined && !ob.done) { base.count += `  ·  ⏱ ${fmtTime(Math.ceil(ob.timeLeft))}`; base.urgent = ob.timeLeft < 15 }
+    return base
   }
 }
+
+void CHAPTERS
 
 // ----------------------------------------------------------------------------
 // Modo supervivencia: oleadas infinitas, jefe cada 5 oleadas.
 // ----------------------------------------------------------------------------
 export class EndlessDirector {
-  constructor(game) {
+  constructor(game, opts = {}) {
     this.game = game
+    this.bossEvery = opts.bossEvery || 5
+    this.labelName = opts.label || null
     this.wave = 0
     this.phase = 'break'
     this.t = 3
@@ -238,8 +309,8 @@ export class EndlessDirector {
     this.wave++
     g.stats.wave = this.wave
     g.hpScale = 1 + (this.wave - 1) * 0.08
-    if (this.wave % 5 === 0) {
-      const cycle = this.wave / 5 - 1
+    if (this.wave % this.bossEvery === 0) {
+      const cycle = this.wave / this.bossEvery - 1
       const id = BOSS_ORDER[cycle % BOSS_ORDER.length]
       g.bossScale = 0.5 + cycle * 0.2 + Math.floor(cycle / BOSS_ORDER.length) * 0.5
       this.bossId = id
@@ -265,11 +336,11 @@ export class EndlessDirector {
     this.t = 3.5
     const bonus = this.wave * 100
     g.addScore(bonus)
-    const p = g.player
-    p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.15)
-    g.banner('OLEADA SUPERADA', `+${bonus} puntos · +15% vida`, '#7CFF9A', 2.2)
+    for (const p of g.players) if (p.alive) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.15)
+    const revived = g.reviveAll()
+    g.banner('OLEADA SUPERADA', `+${bonus} puntos · +15% vida${revived ? ' · ¡compañero de vuelta!' : ''}`, '#7CFF9A', 2.2)
     g.audio.sfx('objectiveDone')
-    if (this.wave % 5 === 0) g.audio.music('level', 0)
+    if (this.wave % this.bossEvery === 0) g.audio.music('level', 0)
   }
 
   update(dt) {
@@ -306,7 +377,7 @@ export class EndlessDirector {
 
   hud() {
     const g = this.game
-    const label = `SUPERVIVENCIA · ${getDifficulty(g.diffId).name.toUpperCase()}`
+    const label = this.labelName || `${g.coop ? 'COOPERATIVO' : 'SUPERVIVENCIA'} · ${getDifficulty(g.diffId).name.toUpperCase()}`
     if (this.phase === 'break') return { label, text: `Oleada ${this.wave + 1} en ${Math.ceil(this.t)}...` }
     if (this.phase === 'bossWarn') return { label, text: '¡Se acerca un jefe!' }
     if (this.phase === 'boss') return { label, text: `Oleada ${this.wave}: derrota a ${this.bossName}` }

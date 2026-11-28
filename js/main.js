@@ -3,6 +3,7 @@ import AudioManager from './AudioManager.js'
 import SaveSystem from './systems/SaveSystem.js'
 import Game from './game.js'
 import UI from './ui/UI.js'
+import Online from './systems/Online.js'
 
 const canvas = document.getElementById('game')
 const save = new SaveSystem()
@@ -11,6 +12,9 @@ const audio = new AudioManager()
 const game = new Game(canvas, input, audio, save)
 const ui = new UI(game, input, audio, save)
 game.ui = ui
+const online = new Online(save)
+game.online = online
+ui.online = online
 
 function applySettings() {
   const s = save.data.settings
@@ -18,6 +22,7 @@ function applySettings() {
   audio.setSfxVolume(s.sfx)
   input.settings.vibration = s.vibration
   input.settings.autoFire = s.autoFire
+  input.padMaps = s.padMaps || (s.padMaps = {})
   game.camera.enabledShake = s.shake
 }
 ui.onSettings = applySettings
@@ -62,6 +67,26 @@ window.addEventListener('beforeunload', (e) => {
     e.returnValue = ''
   }
 })
+
+// ---------- PWA: instalable y jugable sin conexión ----------
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault()
+  ui.setInstallable(e)
+})
+window.addEventListener('appinstalled', () => ui.setInstallable(null))
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').then((reg) => {
+      reg.addEventListener('updatefound', () => {
+        const nw = reg.installing
+        if (!nw) return
+        nw.addEventListener('statechange', () => {
+          if (nw.state === 'installed' && navigator.serviceWorker.controller) ui.toast('Nueva versión disponible: recarga para actualizar')
+        })
+      })
+    }).catch(() => {})
+  })
+}
 
 ui.showTitle()
 

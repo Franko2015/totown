@@ -4,7 +4,15 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
   <meta name="theme-color" content="#05040d" />
+  <meta name="description" content="Shooter twin-stick: libera Totown de TrumCorp. Historia, supervivencia, reto diario con ranking mundial y cooperativo local." />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="TIBOCS" />
   <title>TIBOCS — Asalto a Totown</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body data-input="kb">
@@ -20,11 +28,18 @@
           <div class="logo-sub">ASALTO A TOTOWN</div>
         </header>
         <nav class="menu-list">
-          <button class="btn btn-big" data-act="story" data-autofocus><span>Historia</span><small>5 capítulos · 5 jefes</small></button>
-          <button class="btn btn-big" data-act="endless"><span>Supervivencia</span><small>Oleadas infinitas · jefe cada 5</small></button>
-          <button class="btn" data-act="records"><span>Récords</span></button>
-          <button class="btn" data-act="howto"><span>Cómo jugar</span></button>
-          <button class="btn" data-act="options"><span>Opciones</span></button>
+          <button class="btn btn-big" data-act="story" data-autofocus><span>Historia</span><small id="storyTeaser">3 actos · 10 jefes · decisiones</small></button>
+          <button class="btn btn-big" data-act="endless"><span>Supervivencia</span><small>Oleadas infinitas · ranking mundial</small></button>
+          <button class="btn btn-big btn-daily" data-act="daily"><span>Reto diario</span><small id="dailyTeaser">Las mismas reglas para todo el mundo</small></button>
+          <div class="menu-grid">
+            <button class="btn" data-act="coop"><span>Cooperativo</span><small>2 jugadores</small></button>
+            <button class="btn" data-act="shop"><span>Taller</span><small id="scrapTeaser">⚙ 0</small></button>
+            <button class="btn" data-act="ranking"><span>Ranking mundial</span></button>
+            <button class="btn" data-act="records"><span>Récords</span></button>
+            <button class="btn" data-act="howto"><span>Cómo jugar</span></button>
+            <button class="btn" data-act="options"><span>Opciones</span></button>
+          </div>
+          <button class="btn btn-ghost install-btn" data-act="install" id="installBtn" hidden><span>⤓ Instalar el juego</span><small>Pantalla completa y sin conexión</small></button>
         </nav>
       </div>
       <footer class="prompt-bar"><span><kbd data-g="nav"></kbd> Navegar</span><span><kbd data-g="confirm"></kbd> Aceptar</span></footer>
@@ -33,17 +48,39 @@
     <!-- ============ HISTORIA ============ -->
     <section class="screen" id="scr-story" data-back="title">
       <div class="panel wide">
-        <h2 class="screen-title">Historia</h2>
-        <p class="screen-sub">Libera Totown capítulo a capítulo. Cada capítulo termina con un jefe.</p>
+        <h2 class="screen-title">Base de la Resistencia</h2>
+        <p class="screen-sub">Elige tu próxima misión. Las secundarias dan chatarra, aliados y equipo. Tus decisiones cambian la historia.</p>
+        <div class="camp-head" id="campHead"></div>
         <div class="diff-row" data-diff-row></div>
         <p class="diff-desc" data-diff-desc></p>
-        <div class="chapter-list" id="chapterList"></div>
+        <div id="chapterList"></div>
         <div class="row-end">
+          <button class="btn" data-act="shop">⚙ Taller</button>
           <button class="btn btn-ghost" data-act="prologue">Ver prólogo</button>
           <button class="btn btn-ghost" data-act="back">Volver</button>
         </div>
       </div>
       <footer class="prompt-bar"><span><kbd data-g="nav"></kbd> Navegar</span><span><kbd data-g="confirm"></kbd> Jugar</span><span><kbd data-g="back"></kbd> Volver</span></footer>
+    </section>
+
+    <!-- ============ INFORME DE MISIÓN ============ -->
+    <section class="screen" id="scr-brief" data-back="brief-back">
+      <div class="panel">
+        <div class="result-kicker" id="briefKicker"></div>
+        <h2 class="screen-title" id="briefTitle"></h2>
+        <p class="screen-sub" id="briefDesc"></p>
+        <div class="brief-grid">
+          <div><h3 class="col-title">Objetivos</h3><ul class="tips" id="briefObj"></ul></div>
+          <div><h3 class="col-title">Información</h3><ul class="tips" id="briefInfo"></ul></div>
+        </div>
+        <p class="brief-warn" id="briefWarn" hidden></p>
+        <div class="row-end">
+          <button class="btn btn-primary" data-act="brief-start" id="briefStart" data-autofocus>Comenzar misión</button>
+          <button class="btn" data-act="shop" id="briefShop" hidden>⚙ Ir al Taller</button>
+          <button class="btn btn-ghost" data-act="back">Volver</button>
+        </div>
+      </div>
+      <footer class="prompt-bar"><span><kbd data-g="confirm"></kbd> Aceptar</span><span><kbd data-g="back"></kbd> Volver</span></footer>
     </section>
 
     <!-- ============ SUPERVIVENCIA ============ -->
@@ -53,6 +90,9 @@
         <p class="screen-sub">Oleadas sin fin. Cada 5 oleadas aparece un jefe, y cada ciclo son más fuertes. ¿Hasta dónde llegas?</p>
         <div class="diff-row" data-diff-row></div>
         <p class="diff-desc" data-diff-desc></p>
+        <h3 class="col-title">Mapa</h3>
+        <div class="diff-row map-row" id="mapRow"></div>
+        <p class="diff-desc" id="mapDesc"></p>
         <div class="best-box" id="endlessBest"></div>
         <div class="row-end">
           <button class="btn btn-primary" data-act="startEndless" data-autofocus>Comenzar</button>
@@ -62,12 +102,100 @@
       <footer class="prompt-bar"><span><kbd data-g="nav"></kbd> Navegar</span><span><kbd data-g="confirm"></kbd> Aceptar</span><span><kbd data-g="back"></kbd> Volver</span></footer>
     </section>
 
+    <!-- ============ RETO DIARIO ============ -->
+    <section class="screen" id="scr-daily" data-back="title">
+      <div class="panel wide">
+        <h2 class="screen-title">Reto diario</h2>
+        <p class="screen-sub" id="dailyDate"></p>
+        <div class="daily-grid">
+          <div>
+            <h3 class="col-title">Reglas de hoy</h3>
+            <div id="dailyRules" class="daily-rules"></div>
+            <div class="best-box" id="dailyBest"></div>
+          </div>
+          <div>
+            <h3 class="col-title">Top mundial de hoy</h3>
+            <div id="dailyBoard" class="board"></div>
+          </div>
+        </div>
+        <div class="row-end">
+          <button class="btn btn-primary" data-act="startDaily" data-autofocus>Jugar el reto</button>
+          <button class="btn btn-ghost" data-act="back">Volver</button>
+        </div>
+      </div>
+      <footer class="prompt-bar"><span><kbd data-g="confirm"></kbd> Aceptar</span><span><kbd data-g="back"></kbd> Volver</span></footer>
+    </section>
+
+    <!-- ============ RANKING MUNDIAL ============ -->
+    <section class="screen" id="scr-ranking" data-back="title">
+      <div class="panel wide">
+        <h2 class="screen-title">Ranking mundial</h2>
+        <div class="diff-row" id="rankTabs"></div>
+        <p class="diff-desc" id="rankDesc"></p>
+        <div id="rankBoard" class="board"></div>
+        <div class="row-end">
+          <button class="btn btn-ghost" data-act="rk-refresh">Actualizar</button>
+          <button class="btn btn-ghost" data-act="back">Volver</button>
+        </div>
+      </div>
+      <footer class="prompt-bar"><span><kbd data-g="nav"></kbd> Navegar</span><span><kbd data-g="confirm"></kbd> Elegir</span><span><kbd data-g="back"></kbd> Volver</span></footer>
+    </section>
+
+    <!-- ============ TALLER ============ -->
+    <section class="screen" id="scr-shop" data-back="shop-back">
+      <div class="panel wide">
+        <h2 class="screen-title">Taller de la Resistencia</h2>
+        <p class="screen-sub">Ganas <b>Chatarra ⚙</b> al terminar cualquier partida. Gástala en mejoras permanentes del Chispa-7 (no se aplican en el Reto diario).</p>
+        <div class="scrap-big" id="shopScrap"></div>
+        <h3 class="col-title">Equipo especial</h3>
+        <div class="shop-grid" id="itemList"></div>
+        <h3 class="col-title" style="margin-top:18px">Mejoras permanentes</h3>
+        <div class="shop-grid" id="shopList"></div>
+        <div class="row-end"><button class="btn btn-ghost" data-act="back">Volver</button></div>
+      </div>
+      <footer class="prompt-bar"><span><kbd data-g="nav"></kbd> Navegar</span><span><kbd data-g="confirm"></kbd> Comprar</span><span><kbd data-g="back"></kbd> Volver</span></footer>
+    </section>
+
+    <!-- ============ COOPERATIVO ============ -->
+    <section class="screen" id="scr-coop" data-back="coop-back">
+      <div class="panel">
+        <h2 class="screen-title">Cooperativo local</h2>
+        <p class="screen-sub">Cada jugador pulsa <b>A</b> en su mando (o <b>Enter</b> en el teclado) para unirse. Si un jugador cae, el otro puede rescatarlo acercándose a su nave.</p>
+        <div class="coop-slots" id="coopSlots"></div>
+        <div class="diff-row" data-diff-row></div>
+        <p class="diff-desc" data-diff-desc></p>
+        <div class="row-end">
+          <button class="btn btn-primary" data-act="coop-endless" id="coopEndlessBtn" disabled>Supervivencia</button>
+          <button class="btn" data-act="coop-story" id="coopStoryBtn" disabled>Historia</button>
+          <button class="btn btn-ghost" data-act="coop-reset">Vaciar puestos</button>
+          <button class="btn btn-ghost" data-act="back">Volver</button>
+        </div>
+      </div>
+      <footer class="prompt-bar"><span><kbd data-g="confirm"></kbd> Unirse / Aceptar</span><span><kbd data-g="back"></kbd> Volver</span></footer>
+    </section>
+
+    <!-- ============ REASIGNAR MANDO ============ -->
+    <section class="screen" id="scr-remap" data-back="remap-back">
+      <div class="panel">
+        <h2 class="screen-title">Botones del mando</h2>
+        <p class="screen-sub" id="remapPad">Conecta un mando y pulsa cualquier botón.</p>
+        <div class="options-list" id="remapList"></div>
+        <p class="remap-wait" id="remapWait" hidden></p>
+        <div class="row-end">
+          <button class="btn btn-danger" data-act="remap-reset">Restablecer</button>
+          <button class="btn btn-ghost" data-act="back">Volver</button>
+        </div>
+      </div>
+      <footer class="prompt-bar"><span><kbd data-g="confirm"></kbd> Cambiar</span><span><kbd data-g="back"></kbd> Volver</span></footer>
+    </section>
+
     <!-- ============ OPCIONES ============ -->
     <section class="screen" id="scr-options" data-back="options-back">
       <div class="panel">
         <h2 class="screen-title">Opciones</h2>
         <div class="options-list" id="optionsList"></div>
         <div class="row-end">
+          <button class="btn" data-act="remap">🎮 Botones del mando</button>
           <button class="btn btn-danger" data-act="resetProgress" id="resetBtn">Borrar progreso</button>
           <button class="btn btn-ghost" data-act="back">Volver</button>
         </div>
@@ -120,7 +248,7 @@
               <li><kbd>RB</kbd> / <kbd>Y</kbd><span>Pulso EMP</span></li>
               <li><kbd>START</kbd><span>Pausa</span></li>
             </ul>
-            <p class="small">Compatible con mandos Xbox, PlayStation y genéricos (mapeo estándar). Con vibración si el navegador lo permite.</p>
+            <p class="small">Compatible con mandos Xbox, PlayStation y genéricos. Puedes cambiar los botones en Opciones → Botones del mando. Con vibración si el navegador lo permite.</p>
           </div>
           <div class="howto-card">
             <h3>Lo esencial</h3>
@@ -185,6 +313,8 @@
         <p class="result-sub" id="resSub"></p>
         <div class="rank" id="resRank"></div>
         <div class="stats" id="resStats"></div>
+        <p class="res-scrap" id="resScrap"></p>
+        <p class="res-online" id="resOnline"></p>
         <nav class="menu-list" id="resButtons"></nav>
       </div>
       <footer class="prompt-bar"><span><kbd data-g="nav"></kbd> Navegar</span><span><kbd data-g="confirm"></kbd> Aceptar</span></footer>
@@ -211,6 +341,7 @@
       <div class="dlg-body">
         <div class="dlg-name" id="dlgName"></div>
         <div class="dlg-text" id="dlgText"></div>
+        <div class="dlg-choices" id="dlgChoices"></div>
       </div>
       <div class="dlg-hint"><span><kbd data-g="confirm"></kbd> Continuar</span><span><kbd data-g="skip"></kbd> Saltar</span></div>
     </div>
