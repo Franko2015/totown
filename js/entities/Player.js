@@ -1,277 +1,299 @@
-import Entity from '../engine/Entity.js'
+import { TAU, rand, angleDiff, circle } from '../engine/util.js'
 
-export default class Player extends Entity {
+const SAVE_KEYS = ['maxHp', 'speed', 'damage', 'fireCd', 'bulletSpeed', 'bulletLife', 'projectiles', 'pierce', 'bounce', 'crit',
+  'magnet', 'regen', 'lifesteal', 'explosive', 'orbitals', 'dashCd', 'dashDamage', 'empGain', 'empRadius']
 
-  getSaveData() {
-    return {
-      maxHp: this.maxHp,
-      hp: this.hp,
-      damage: this.damage,
-      defense: this.defense,
-      dualShotLevel: this.dualShotLevel,
-      tripleShotLevel: this.tripleShotLevel,
-      xp2xActive: this.xp2xActive,
-      penetratingShotLevel: this.penetratingShotLevel
-    }
-  }
-
-  loadSaveData(data) {
-    if (!data) return
-
-    this.maxHp = data.maxHp ?? this.maxHp
-    this.hp = data.hp ?? this.hp
-    this.damage = data.damage ?? this.damage
-    this.defense = data.defense ?? this.defense
-    this.dualShotLevel = data.dualShotLevel ?? 0
-    this.tripleShotLevel = data.tripleShotLevel ?? 0
-    this.xp2xActive = data.xp2xActive ?? false
-    this.penetratingShotLevel = data.penetratingShotLevel ?? 0
-  }
-
+export default class Player {
   constructor(game, x, y) {
-    super(game, x, y, 36, 36)
-    this.speed = 320
-    this.maxHp = 100
-    this.hp = this.maxHp
-    this.invulnerable = false
-    this._invTimer = 0
-    this.shootCooldown = 0.6
-    this._shootTimer = 0
-    this.damage = 30
-    this.defense = 0
-    this.dualShotLevel = 0
-    this.tripleShotLevel = 0
-    this.penetratingShotLevel = 0
-    this.hitFlash = 0
-    // Bonifications
-    this.xp2xActive = false
-    this.xp2xTimer = 0
+    this.game = game
+    this.kind = 'player'
+    this.x = x
+    this.y = y
+    this.vx = 0
+    this.vy = 0
+    this.r = 15
 
-    this.strongShotCharge = 0
-    this.strongShotReady = false
+    this.maxHp = 100
+    this.hp = 100
+    this.speed = 290
+
+    this.damage = 18
+    this.fireCd = 0.16
+    this.fireT = 0
+    this.bulletSpeed = 980
+    this.bulletLife = 0.7
+    this.projectiles = 1
+    this.pierce = 0
+    this.bounce = 0
+    this.crit = 0.05
+    this.magnet = 120
+    this.regen = 0
+    this.lifesteal = 0
+    this.explosive = 0
+    this.orbitals = 0
+
+    this.dashCd = 1.0
+    this.dashT = 0
+    this.dashTime = 0
+    this.dashDur = 0.18
+    this.dashSpeed = 1000
+    this.dashDamage = 0
+    this.dashHits = new Set()
+    this.dx = 1
+    this.dy = 0
+
+    this.emp = 40
+    this.empMax = 100
+    this.empGain = 1
+    this.empRadius = 330
+
+    this.inv = 1.2
+    this.flash = 0
+    this.aim = -Math.PI / 2
+    this.alive = true
+    this.upgrades = {}
+    this.orbitA = 0
+    this.muzzle = 0
+    this.ghosts = []
+    this.thrust = 0
+  }
+
+  serialize() {
+    const o = {}
+    for (const k of SAVE_KEYS) o[k] = this[k]
+    o.upgrades = { ...this.upgrades }
+    return o
+  }
+
+  restore(o) {
+    for (const k of SAVE_KEYS) if (k in o) this[k] = o[k]
+    this.upgrades = { ...(o.upgrades || {}) }
+    this.hp = this.maxHp
+    this.emp = this.empMax
+  }
+
+  orbitalPositions() {
+    const out = []
+    for (let i = 0; i < this.orbitals; i++) {
+      const a = this.orbitA + (i / this.orbitals) * TAU
+      out.push({ x: this.x + Math.cos(a) * 62, y: this.y + Math.sin(a) * 62, r: 10 })
+    }
+    return out
   }
 
   update(dt) {
-    const input = this.game.input
-    let dx = 0, dy = 0
-    // movement from keyboard or left virtual stick
-    if (input.stickLeft && input.stickLeft.active) {
-      dx = input.stickLeft.x
-      dy = input.stickLeft.y
-    } else {
-      if (input.isDown('w')) dy -= 1
-      if (input.isDown('s')) dy += 1
-      if (input.isDown('a')) dx -= 1
-      if (input.isDown('d')) dx += 1
+    const g = this.game
+    const inp = g.input
+    if (!this.alive) return
+
+    const rg = this.regen + g.diff.regen
+    if (rg > 0 && this.hp < this.maxHp) this.hp = Math.min(this.maxHp, this.hp + rg * dt)
+
+    // --- Apuntado ---
+    const st = inp.aimStick()
+    if (st) {
+      this.aim = Math.atan2(st.y, st.x)
+      if (g.settings.aimAssist) {
+        const t = g.nearestTarget(this.x, this.y, 750, this.aim, 0.28)
+        if (t) this.aim += angleDiff(this.aim, Math.atan2(t.y - this.y, t.x - this.x)) * 0.6
+      }
+    } else if (inp.device === 'kb') {
+      const w = g.camera.screenToWorld(inp.mouse.x, inp.mouse.y)
+      this.aim = Math.atan2(w.y - this.y, w.x - this.x)
+    } else if (g.settings.aimAssist && inp.firing()) {
+      const t = g.nearestTarget(this.x, this.y, 650)
+      if (t) this.aim += angleDiff(this.aim, Math.atan2(t.y - this.y, t.x - this.x)) * Math.min(1, dt * 14)
     }
-    // normalize
-    const len = Math.hypot(dx, dy) || 1
-    this.vx = (dx / len) * this.speed
-    this.vy = (dy / len) * this.speed
+
+    // --- Movimiento ---
+    const mv = inp.moveVec()
+    if (this.dashTime > 0) {
+      this.dashTime -= dt
+      this.vx = this.dx * this.dashSpeed
+      this.vy = this.dy * this.dashSpeed
+      this.ghosts.push({ x: this.x, y: this.y, a: this.aim, t: 0.22 })
+    } else {
+      const k = 1 - Math.exp(-dt * 16)
+      this.vx += (mv.x * this.speed - this.vx) * k
+      this.vy += (mv.y * this.speed - this.vy) * k
+    }
+    this.thrust = Math.min(1, Math.hypot(this.vx, this.vy) / this.speed)
+
+    this.dashT -= dt
+    if (inp.dash()) {
+      if (this.dashT <= 0) this.startDash(mv)
+      else g.audio.sfx('denied')
+    }
+
     this.x += this.vx * dt
     this.y += this.vy * dt
+    g.resolveObstacles(this)
+    g.clampToWorld(this)
 
-    // Clamp to world bounds (playable limits)
-    const ww = this.game.worldWidth
-    const wh = this.game.worldHeight
-    this.x = Math.max(0, Math.min(this.x, ww - this.w))
-    this.y = Math.max(0, Math.min(this.y, wh - this.h))
-
-    if (input.mouse && input.mouse.rightDown) {
-      if (!this.strongShotReady) {
-        this.strongShotCharge += dt
-        if (this.strongShotCharge >= 2.0) {
-          this.strongShotReady = true
-          this.strongShotCharge = 2.0
-        }
-      }
-    } else {
-      if (!this.strongShotReady) this.strongShotCharge = 0
+    // --- Disparo ---
+    this.fireT -= dt
+    if (inp.firing() && this.fireT <= 0 && g.canFire()) {
+      this.shoot()
+      this.fireT = this.fireCd
     }
 
-    // shooting
-    this._shootTimer -= dt
-    // determine aim either from mouse (desktop) or right stick (mobile)
-    let aimWorld = null
-    if (this.game.input.stickRight && this.game.input.stickRight.active) {
-      // right stick aiming: map stick to screen offset then to world coords
-      const rect = this.game.canvas.getBoundingClientRect()
-      const sx = rect.width / 2 + this.game.input.stickRight.x * rect.width * 0.5
-      const sy = rect.height / 2 + this.game.input.stickRight.y * rect.height * 0.5
-      aimWorld = this.game.camera.screenToWorld(sx, sy)
-      // synthesize mouse.down so firing logic treats it as pressed
-      this.game.input.mouse.down = true
-    } else {
-      // mouse aiming: convert mouse (screen) -> world so bullets go where cursor is
-      try {
-        const mx = this.game.input.mouse.x
-        const my = this.game.input.mouse.y
-        aimWorld = this.game.camera.screenToWorld(mx, my)
-      } catch (e) { aimWorld = null }
+    if (inp.emp()) {
+      if (this.emp >= this.empMax) this.useEmp()
+      else g.audio.sfx('denied')
     }
 
-    const noAttack = (this.game && this.game.postBossTimer && this.game.postBossTimer > 0)
-    if (!noAttack && aimWorld && this.game.input.mouse.down && this._shootTimer <= 0) {
-      const dirx = aimWorld.x - (this.x + this.w / 2)
-      const diry = aimWorld.y - (this.y + this.h / 2)
-      const norm = Math.hypot(dirx, diry) || 1
-      const speed = 900
-      const vx = (dirx / norm) * speed
-      const vy = (diry / norm) * speed
-
-      const isStrong = this.strongShotReady
-      const dmg = isStrong ? (this.damage * 2) : this.damage
-      const bulletSize = isStrong ? 18 : 12
-
-      // Sistema de cañones:
-      // - Sin mejoras: 1 bala al centro
-      // - Doble Cañón: 2 balas (centro + ángulo según spread)
-      // - Triple Cañón: 3 balas (2 del doble + 1 extra al centro)
-
-      if (this.dualShotLevel === 0) {
-        // Sin mejoras: 1 bala al centro
-        this.game.spawnBullet(this.x + this.w / 2, this.y + this.h / 2, vx, vy, { 
-          damage: dmg,
-          penetrating: this.penetratingShotLevel >= 1,
-          size: bulletSize
-        })
-      } else {
-        // Doble Cañón activo: siempre 2 balas + spread variable según nivel
-        const ang = Math.atan2(diry, dirx)
-        let spread = 0.15  // Nivel 1: spread mínimo
-        if (this.dualShotLevel === 2) spread = 0.10  // Nivel 2: spread mediano
-        if (this.dualShotLevel === 3) spread = 0.05  // Nivel 3: spread grande
-
-        // Primera bala (derecha del ángulo)
-        const a1 = ang + spread
-        this.game.spawnBullet(this.x + this.w / 2, this.y + this.h / 2, Math.cos(a1) * speed, Math.sin(a1) * speed, { 
-          damage: dmg,
-          penetrating: this.penetratingShotLevel >= 1,
-          size: bulletSize
-        })
-
-        // Segunda bala (izquierda del ángulo)
-        const a2 = ang - spread
-        this.game.spawnBullet(this.x + this.w / 2, this.y + this.h / 2, Math.cos(a2) * speed, Math.sin(a2) * speed, { 
-          damage: dmg,
-          penetrating: this.penetratingShotLevel >= 1,
-          size: bulletSize
-        })
-
-        // Triple Cañón: suma 1 bala extra al centro (total: 3 balas)
-        // Solo se desbloquea si Doble Cañón está en nivel 3
-        if (this.tripleShotLevel >= 1 && this.dualShotLevel >= 3) {
-          this.game.spawnBullet(this.x + this.w / 2, this.y + this.h / 2, vx, vy, { 
-            damage: dmg,
-            penetrating: this.penetratingShotLevel >= 1,
-            size: bulletSize
-          })
-        }
-      }
-
-      if (isStrong) {
-        this.strongShotReady = false
-        this.strongShotCharge = 0
-      }
-
-      this._shootTimer = this.shootCooldown
+    this.inv -= dt
+    this.flash -= dt
+    this.muzzle -= dt
+    this.orbitA += dt * 2.6
+    for (let i = this.ghosts.length - 1; i >= 0; i--) {
+      this.ghosts[i].t -= dt
+      if (this.ghosts[i].t <= 0) this.ghosts.splice(i, 1)
     }
-
-    // invulnerability timer
-    if (this.invulnerable) {
-      this._invTimer -= dt
-      if (this._invTimer <= 0) this.invulnerable = false
-    }
-
-    if (this.hitFlash > 0) this.hitFlash -= dt
   }
 
-  draw(ctx) {
-    ctx.save()
-    const cx = this.x + this.w / 2
-    const cy = this.y + this.h / 2
-    // compute aim angle from mouse
-    let ang = 0
-    try {
-      const mx = this.game.input.mouse.x
-      const my = this.game.input.mouse.y
-      const world = this.game.camera.screenToWorld(mx, my)
-      ang = Math.atan2(world.y - cy, world.x - cx)
-    } catch (e) { }
+  startDash(mv) {
+    const g = this.game
+    let dx = mv.x, dy = mv.y
+    if (Math.hypot(dx, dy) < 0.2) { dx = Math.cos(this.aim); dy = Math.sin(this.aim) }
+    const m = Math.hypot(dx, dy) || 1
+    this.dx = dx / m
+    this.dy = dy / m
+    this.dashTime = this.dashDur
+    this.dashT = this.dashCd
+    this.inv = Math.max(this.inv, this.dashDur + 0.12)
+    this.dashHits.clear()
+    g.audio.sfx('dash')
+    g.particles.burst(this.x, this.y, { count: 14, color: '#7ffff0', speedMax: 220, angle: Math.atan2(-this.dy, -this.dx), spread: 1.3, spark: true })
+    g.input.rumble(0.15, 0.35, 90)
+  }
 
-    const t = (this.game && this.game.time) ? this.game.time : 0
-    const r = Math.max(this.w, this.h) / 2
-    const flash = this.hitFlash > 0 ? Math.min(1, this.hitFlash / 0.15) : 0
+  shoot() {
+    const g = this.game
+    const n = this.projectiles
+    const spread = 0.13
+    const base = this.aim - (spread * (n - 1)) / 2
+    const mx = this.x + Math.cos(this.aim) * 20
+    const my = this.y + Math.sin(this.aim) * 20
+    for (let i = 0; i < n; i++) {
+      const a = base + spread * i + rand(-0.025, 0.025)
+      const crit = Math.random() < this.crit
+      g.firePlayerBullet({
+        x: mx, y: my,
+        vx: Math.cos(a) * this.bulletSpeed,
+        vy: Math.sin(a) * this.bulletSpeed,
+        r: crit ? 6 : 4.5,
+        damage: this.damage * (crit ? 2.5 : 1),
+        crit,
+        pierce: this.pierce,
+        bounce: this.bounce,
+        explosive: this.explosive,
+        life: this.bulletLife,
+        color: crit ? '#ffe14d' : '#5ff7ff',
+      })
+    }
+    this.muzzle = 0.05
+    g.audio.sfx('shot')
+  }
 
-    ctx.translate(cx, cy)
-    ctx.rotate(ang)
+  useEmp() {
+    this.emp = 0
+    this.game.empBlast(this.x, this.y, this.empRadius, 40 + this.damage * 4)
+  }
 
-    const pulse = 1 + Math.sin(t * 6) * 0.03
-
-    // outer glow
-    ctx.save()
-    ctx.globalAlpha = 0.8
-    const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 1.7)
-    glow.addColorStop(0, `rgba(120, 255, 220, ${0.35 + flash * 0.25})`)
-    glow.addColorStop(1, 'rgba(120, 255, 220, 0)')
-    ctx.fillStyle = glow
+  _ship(ctx, flash) {
+    ctx.fillStyle = flash ? '#ffffff' : '#18c7a8'
+    ctx.strokeStyle = '#c9fff4'
+    ctx.lineWidth = 2
     ctx.beginPath()
-    ctx.arc(0, 0, r * 1.7, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.restore()
-
-    // hull
-    ctx.lineWidth = 3
-    ctx.strokeStyle = this.invulnerable ? 'rgba(255, 120, 120, 0.95)' : 'rgba(220, 255, 248, 0.85)'
-    ctx.fillStyle = this.invulnerable ? 'rgba(210, 80, 80, 0.95)' : 'rgba(80, 210, 190, 0.95)'
-    ctx.beginPath()
-    ctx.moveTo(r * 1.05, 0)
-    ctx.lineTo(-r * 0.55, r * 0.72)
-    ctx.lineTo(-r * 0.35, 0)
-    ctx.lineTo(-r * 0.55, -r * 0.72)
+    ctx.moveTo(23, 0)
+    ctx.lineTo(-8, 15)
+    ctx.lineTo(-14, 13)
+    ctx.lineTo(-8, 0)
+    ctx.lineTo(-14, -13)
+    ctx.lineTo(-8, -15)
     ctx.closePath()
     ctx.fill()
     ctx.stroke()
-
-    // cockpit/core
-    const core = ctx.createRadialGradient(-r * 0.05, 0, 0, -r * 0.05, 0, r * 0.7)
-    core.addColorStop(0, `rgba(255, 255, 255, ${0.55 + flash * 0.35})`)
-    core.addColorStop(1, 'rgba(0, 40, 50, 0.15)')
-    ctx.fillStyle = core
-    ctx.beginPath()
-    ctx.arc(-r * 0.05, 0, r * 0.55 * pulse, 0, Math.PI * 2)
-    ctx.fill()
-
-    // gun barrel
-    ctx.fillStyle = 'rgba(20, 20, 25, 0.95)'
-    ctx.fillRect(r * 0.55, -5, r * 0.9, 10)
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.25)'
-    ctx.fillRect(r * 0.55, -5, r * 0.9, 3)
-
-    // thruster based on movement
-    const mv = Math.hypot(this.vx, this.vy)
-    const thr = Math.min(1, mv / Math.max(1, this.speed))
-    if (thr > 0.05) {
-      ctx.save()
-      ctx.globalAlpha = 0.75
-      ctx.fillStyle = `rgba(255, 200, 100, ${0.35 + thr * 0.35})`
-      ctx.beginPath()
-      ctx.moveTo(-r * 0.65, 0)
-      ctx.lineTo(-r * (1.25 + thr * 0.4), 6)
-      ctx.lineTo(-r * (1.25 + thr * 0.4), -6)
-      ctx.closePath()
-      ctx.fill()
-      ctx.restore()
-    }
-    ctx.restore()
   }
 
-  takeDamage(amount) {
-    const dmg = Math.max(0, amount - this.defense)
-    this.hp -= dmg
-    this.invulnerable = true
-    this._invTimer = 1.0
-    this.hitFlash = 0.15
-    try { if (this.game && this.game.audio && this.game.audio.playPlayerHurt) this.game.audio.playPlayerHurt() } catch (e) { }
+  draw(ctx) {
+    const g = this.game
+    if (!this.alive) return
+    // estela del impulso
+    for (const gh of this.ghosts) {
+      ctx.save()
+      ctx.globalAlpha = (gh.t / 0.22) * 0.35
+      ctx.translate(gh.x, gh.y)
+      ctx.rotate(gh.a)
+      this._ship(ctx, false)
+      ctx.restore()
+    }
+
+    // orbitales
+    if (this.orbitals > 0) {
+      ctx.save()
+      ctx.globalCompositeOperation = 'lighter'
+      for (const o of this.orbitalPositions()) {
+        ctx.fillStyle = 'rgba(122,215,255,0.25)'
+        circle(ctx, o.x, o.y, o.r * 1.8); ctx.fill()
+        ctx.fillStyle = '#7ad7ff'
+        circle(ctx, o.x, o.y, o.r); ctx.fill()
+        ctx.fillStyle = '#fff'
+        circle(ctx, o.x, o.y, o.r * 0.45); ctx.fill()
+      }
+      ctx.restore()
+    }
+
+    const blink = this.inv > 0 && this.dashTime <= 0 && Math.floor(this.inv * 18) % 2 === 0
+    ctx.save()
+    ctx.translate(this.x, this.y)
+
+    // sombra
+    ctx.fillStyle = 'rgba(0,0,0,0.35)'
+    ctx.beginPath(); ctx.ellipse(4, 10, 16, 8, 0, 0, TAU); ctx.fill()
+
+    // aura
+    ctx.globalCompositeOperation = 'lighter'
+    const aura = ctx.createRadialGradient(0, 0, 0, 0, 0, 34)
+    aura.addColorStop(0, 'rgba(79,240,208,0.35)')
+    aura.addColorStop(1, 'rgba(79,240,208,0)')
+    ctx.fillStyle = aura
+    circle(ctx, 0, 0, 34); ctx.fill()
+    ctx.globalCompositeOperation = 'source-over'
+
+    if (blink) ctx.globalAlpha = 0.35
+    ctx.rotate(this.aim)
+
+    // propulsor
+    if (this.thrust > 0.05) {
+      ctx.save()
+      ctx.globalCompositeOperation = 'lighter'
+      const fl = 10 + this.thrust * 14 + Math.random() * 6
+      ctx.fillStyle = 'rgba(255,170,80,0.8)'
+      ctx.beginPath(); ctx.moveTo(-10, -5); ctx.lineTo(-10 - fl, 0); ctx.lineTo(-10, 5); ctx.closePath(); ctx.fill()
+      ctx.fillStyle = 'rgba(255,255,200,0.9)'
+      ctx.beginPath(); ctx.moveTo(-10, -2.5); ctx.lineTo(-10 - fl * 0.5, 0); ctx.lineTo(-10, 2.5); ctx.closePath(); ctx.fill()
+      ctx.restore()
+    }
+
+    this._ship(ctx, this.flash > 0)
+    // cabina
+    ctx.fillStyle = '#062a33'
+    ctx.beginPath(); ctx.ellipse(3, 0, 7, 4.5, 0, 0, TAU); ctx.fill()
+    ctx.fillStyle = 'rgba(160,255,240,0.8)'
+    ctx.beginPath(); ctx.ellipse(5, -1.2, 3, 1.5, 0, 0, TAU); ctx.fill()
+    // luces de alas
+    ctx.fillStyle = Math.sin(g.time * 10) > 0 ? '#ff4fd8' : '#4ff0d0'
+    circle(ctx, -12, 13, 2); ctx.fill()
+    circle(ctx, -12, -13, 2); ctx.fill()
+
+    // fogonazo
+    if (this.muzzle > 0) {
+      ctx.globalCompositeOperation = 'lighter'
+      ctx.fillStyle = 'rgba(160,255,255,0.9)'
+      circle(ctx, 25, 0, 7); ctx.fill()
+    }
+    ctx.restore()
   }
 }

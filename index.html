@@ -1,475 +1,232 @@
 <!doctype html>
 <html lang="es">
-
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Shooter 2D Top-Down</title>
-  <!-- Bootstrap CSS -->
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-  <!-- Bootstrap Icons -->
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
-  <!-- Custom CSS -->
-  <link rel="stylesheet" href="css/style.css">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <meta name="theme-color" content="#05040d" />
+  <title>TIBOCS — Asalto a Totown</title>
+  <link rel="stylesheet" href="css/style.css" />
 </head>
+<body data-input="kb">
+  <canvas id="game"></canvas>
 
-<body>
   <div id="ui">
-    <div id="startScreen" class="overlay show">
-      <div class="container">
-        <div class="row justify-content-center align-items-center min-vh-100">
-          <div class="col-lg-8 col-md-10">
-            <div class="card bg-dark bg-opacity-90 border-0 shadow-lg">
-              <div class="card-body text-center p-5">
-                <!-- Logo y título -->
-                <div class="mb-4">
-                  <div class="d-inline-block">
-                    <i class="bi bi-crosshair text-danger display-1 mb-3"></i>
-                    <h1 class="display-3 fw-bold text-white mb-2">Shooter 2D</h1>
-                    <p class="lead text-info">Top-Down Action Game</p>
-                  </div>
-                </div>
+    <!-- ============ TÍTULO ============ -->
+    <section class="screen" id="scr-title">
+      <div class="title-layout">
+        <header class="logo">
+          <div class="logo-kicker">Una historia de la Resistencia</div>
+          <h1 class="logo-main" data-text="TIBOCS">TIBOCS</h1>
+          <div class="logo-sub">ASALTO A TOTOWN</div>
+        </header>
+        <nav class="menu-list">
+          <button class="btn btn-big" data-act="story" data-autofocus><span>Historia</span><small>5 capítulos · 5 jefes</small></button>
+          <button class="btn btn-big" data-act="endless"><span>Supervivencia</span><small>Oleadas infinitas · jefe cada 5</small></button>
+          <button class="btn" data-act="records"><span>Récords</span></button>
+          <button class="btn" data-act="howto"><span>Cómo jugar</span></button>
+          <button class="btn" data-act="options"><span>Opciones</span></button>
+        </nav>
+      </div>
+      <footer class="prompt-bar"><span><kbd data-g="nav"></kbd> Navegar</span><span><kbd data-g="confirm"></kbd> Aceptar</span></footer>
+    </section>
 
-                <!-- Configuración de audio -->
-                <div class="card bg-secondary bg-opacity-25 border-secondary mb-4">
-                  <div class="card-header bg-transparent border-secondary">
-                    <h3 class="h5 mb-0 text-white">
-                      <i class="bi bi-volume-up me-2"></i>Configuración de Audio
-                    </h3>
-                  </div>
-                  <div class="card-body">
-                    <div class="row g-3">
-                      <div class="col-md-6">
-                        <div class="form-check form-switch form-check-lg d-flex align-items-center justify-content-center">
-                          <input class="form-check-input me-3" type="checkbox" id="chkMusic" checked>
-                          <label class="form-check-label text-white" for="chkMusic">
-                            <i class="bi bi-music-note-beamed me-2"></i>Música
-                          </label>
-                        </div>
-                      </div>
-                      <div class="col-md-6">
-                        <h6 class="text-white mb-3">
-                          <i class="bi bi-soundwave me-2"></i>Efectos de Sonido
-                        </h6>
-                        <div class="row g-2">
-                          <div class="col-6">
-                            <div class="form-check form-switch">
-                              <input class="form-check-input" type="checkbox" id="chkShot" checked>
-                              <label class="form-check-label text-white small" for="chkShot">Disparo</label>
-                            </div>
-                          </div>
-                          <div class="col-6">
-                            <div class="form-check form-switch">
-                              <input class="form-check-input" type="checkbox" id="chkEnemyHit" checked>
-                              <label class="form-check-label text-white small" for="chkEnemyHit">Golpe</label>
-                            </div>
-                          </div>
-                          <div class="col-6">
-                            <div class="form-check form-switch">
-                              <input class="form-check-input" type="checkbox" id="chkEnemyDie" checked>
-                              <label class="form-check-label text-white small" for="chkEnemyDie">Muerte</label>
-                            </div>
-                          </div>
-                          <div class="col-6">
-                            <div class="form-check form-switch">
-                              <input class="form-check-input" type="checkbox" id="chkPlayerHurt" checked>
-                              <label class="form-check-label text-white small" for="chkPlayerHurt">Daño</label>
-                            </div>
-                          </div>
-                          <div class="col-6">
-                            <div class="form-check form-switch">
-                              <input class="form-check-input" type="checkbox" id="chkLevelUp" checked>
-                              <label class="form-check-label text-white small" for="chkLevelUp">Nivel</label>
-                            </div>
-                          </div>
-                          <div class="col-6">
-                            <div class="form-check form-switch">
-                              <input class="form-check-input" type="checkbox" id="chkStartSound" checked>
-                              <label class="form-check-label text-white small" for="chkStartSound">Inicio</label>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
+    <!-- ============ HISTORIA ============ -->
+    <section class="screen" id="scr-story" data-back="title">
+      <div class="panel wide">
+        <h2 class="screen-title">Historia</h2>
+        <p class="screen-sub">Libera Totown capítulo a capítulo. Cada capítulo termina con un jefe.</p>
+        <div class="diff-row" data-diff-row></div>
+        <p class="diff-desc" data-diff-desc></p>
+        <div class="chapter-list" id="chapterList"></div>
+        <div class="row-end">
+          <button class="btn btn-ghost" data-act="prologue">Ver prólogo</button>
+          <button class="btn btn-ghost" data-act="back">Volver</button>
+        </div>
+      </div>
+      <footer class="prompt-bar"><span><kbd data-g="nav"></kbd> Navegar</span><span><kbd data-g="confirm"></kbd> Jugar</span><span><kbd data-g="back"></kbd> Volver</span></footer>
+    </section>
 
-                <!-- Botones de acción -->
-                <div class="d-grid gap-3 mb-4">
-                  <button id="continueBtn" class="btn btn-success btn-lg hide">
-                    <i class="bi bi-play-circle me-2"></i>Continuar Partida
-                  </button>
-                  <button id="startBtn" class="btn btn-danger btn-lg">
-                    <i class="bi bi-power me-2"></i>Nueva Partida
-                  </button>
-                  <button id="deleteSaveBtn" class="btn btn-outline-warning btn-lg hide">
-                    <i class="bi bi-trash me-2"></i>Eliminar Partida
-                  </button>
-                </div>
+    <!-- ============ SUPERVIVENCIA ============ -->
+    <section class="screen" id="scr-endless" data-back="title">
+      <div class="panel">
+        <h2 class="screen-title">Supervivencia</h2>
+        <p class="screen-sub">Oleadas sin fin. Cada 5 oleadas aparece un jefe, y cada ciclo son más fuertes. ¿Hasta dónde llegas?</p>
+        <div class="diff-row" data-diff-row></div>
+        <p class="diff-desc" data-diff-desc></p>
+        <div class="best-box" id="endlessBest"></div>
+        <div class="row-end">
+          <button class="btn btn-primary" data-act="startEndless" data-autofocus>Comenzar</button>
+          <button class="btn btn-ghost" data-act="back">Volver</button>
+        </div>
+      </div>
+      <footer class="prompt-bar"><span><kbd data-g="nav"></kbd> Navegar</span><span><kbd data-g="confirm"></kbd> Aceptar</span><span><kbd data-g="back"></kbd> Volver</span></footer>
+    </section>
 
-                <!-- Controles -->
-                <div class="alert alert-info bg-opacity-25 border-info">
-                  <h6 class="alert-heading">
-                    <i class="bi bi-controller me-2"></i>Controles
-                  </h6>
-                  <div class="row text-start">
-                    <div class="col-md-4">
-                      <p class="mb-1"><kbd>W A S D</kbd> - Moverse</p>
-                    </div>
-                    <div class="col-md-4">
-                      <p class="mb-1"><i class="bi bi-mouse"></i> - Apuntar</p>
-                    </div>
-                    <div class="col-md-4">
-                      <p class="mb-1"><i class="bi bi-mouse2"></i> - Disparar</p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
+    <!-- ============ OPCIONES ============ -->
+    <section class="screen" id="scr-options" data-back="options-back">
+      <div class="panel">
+        <h2 class="screen-title">Opciones</h2>
+        <div class="options-list" id="optionsList"></div>
+        <div class="row-end">
+          <button class="btn btn-danger" data-act="resetProgress" id="resetBtn">Borrar progreso</button>
+          <button class="btn btn-ghost" data-act="back">Volver</button>
+        </div>
+      </div>
+      <footer class="prompt-bar"><span><kbd data-g="nav"></kbd> Navegar</span><span><kbd data-g="confirm"></kbd> Cambiar</span><span><kbd data-g="back"></kbd> Volver</span></footer>
+    </section>
+
+    <!-- ============ RÉCORDS ============ -->
+    <section class="screen" id="scr-records" data-back="title">
+      <div class="panel wide">
+        <h2 class="screen-title">Récords</h2>
+        <div class="records-grid">
+          <div>
+            <h3 class="col-title">Historia</h3>
+            <div id="recStory"></div>
+          </div>
+          <div>
+            <h3 class="col-title">Supervivencia</h3>
+            <div id="recEndless"></div>
           </div>
         </div>
+        <div class="row-end"><button class="btn btn-ghost" data-act="back" data-autofocus>Volver</button></div>
       </div>
-    </div>
+      <footer class="prompt-bar"><span><kbd data-g="back"></kbd> Volver</span></footer>
+    </section>
 
-    <div id="gameOver" class="overlay hide">
-      <div class="container">
-        <div class="row justify-content-center align-items-center min-vh-100">
-          <div class="col-lg-6 col-md-8">
-            <div class="card bg-dark bg-opacity-90 border-0 shadow-lg">
-              <div class="card-body text-center p-5">
-                <!-- Icono de Game Over -->
-                <div class="mb-4">
-                  <i class="bi bi-skull text-danger display-1 mb-3"></i>
-                  <h2 class="display-4 fw-bold text-white mb-3">Game Over</h2>
-                </div>
-
-                <!-- Estadísticas finales -->
-                <div class="card bg-danger bg-opacity-25 border-danger mb-4">
-                  <div class="card-header bg-transparent border-danger">
-                    <h3 class="h5 mb-0 text-white">
-                      <i class="bi bi-trophy me-2"></i>Estadísticas Finales
-                    </h3>
-                  </div>
-                  <div class="card-body">
-                    <div class="row text-center">
-                      <div class="col-4">
-                        <div class="text-warning">
-                          <i class="bi bi-star-fill display-6"></i>
-                          <h4 class="h5 text-white mt-2">Puntuación</h4>
-                          <p id="finalScore" class="h3 text-warning mb-0">0</p>
-                        </div>
-                      </div>
-                      <div class="col-4">
-                        <div class="text-info">
-                          <i class="bi bi-flag-fill display-6"></i>
-                          <h4 class="h5 text-white mt-2">Oleada</h4>
-                          <p id="finalWave" class="h3 text-info mb-0">0</p>
-                        </div>
-                      </div>
-                      <div class="col-4">
-                        <div class="text-success">
-                          <i class="bi bi-graph-up display-6"></i>
-                          <h4 class="h5 text-white mt-2">Nivel</h4>
-                          <p id="finalLevel" class="h3 text-success mb-0">1</p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Botones de acción -->
-                <div class="d-grid gap-3">
-                  <button id="restartBtn" class="btn btn-success btn-lg">
-                    <i class="bi bi-arrow-clockwise me-2"></i>Reiniciar Juego
-                  </button>
-                  <button id="menuBtn" class="btn btn-outline-primary btn-lg">
-                    <i class="bi bi-house me-2"></i>Volver al Menú
-                  </button>
-                </div>
-
-                <!-- Mensaje motivacional -->
-                <div class="alert alert-warning bg-opacity-25 border-warning mt-4">
-                  <h6 class="alert-heading">
-                    <i class="bi bi-lightbulb me-2"></i>¡No te rindas!
-                  </h6>
-                  <p class="mb-0">Cada partida es una oportunidad para mejorar. ¡Inténtalo de nuevo!</p>
-                </div>
-              </div>
-            </div>
+    <!-- ============ CÓMO JUGAR ============ -->
+    <section class="screen" id="scr-howto" data-back="title">
+      <div class="panel wide scroll">
+        <h2 class="screen-title">Cómo jugar</h2>
+        <div class="howto-grid">
+          <div class="howto-card">
+            <h3>Teclado y ratón</h3>
+            <ul class="keys">
+              <li><kbd>W A S D</kbd><span>Moverse</span></li>
+              <li><kbd>Ratón</kbd><span>Apuntar</span></li>
+              <li><kbd>Clic izq.</kbd><span>Disparar (mantener)</span></li>
+              <li><kbd>Espacio</kbd><span>Impulso (esquiva invulnerable)</span></li>
+              <li><kbd>Q</kbd> / <kbd>Clic der.</kbd><span>Pulso EMP</span></li>
+              <li><kbd>Esc</kbd> / <kbd>P</kbd><span>Pausa</span></li>
+            </ul>
+          </div>
+          <div class="howto-card">
+            <h3>Mando</h3>
+            <ul class="keys">
+              <li><kbd>Stick izq.</kbd><span>Moverse</span></li>
+              <li><kbd>Stick der.</kbd><span>Apuntar (y disparar)</span></li>
+              <li><kbd>RT</kbd><span>Disparar</span></li>
+              <li><kbd>A</kbd> / <kbd>LB</kbd><span>Impulso</span></li>
+              <li><kbd>RB</kbd> / <kbd>Y</kbd><span>Pulso EMP</span></li>
+              <li><kbd>START</kbd><span>Pausa</span></li>
+            </ul>
+            <p class="small">Compatible con mandos Xbox, PlayStation y genéricos (mapeo estándar). Con vibración si el navegador lo permite.</p>
+          </div>
+          <div class="howto-card">
+            <h3>Lo esencial</h3>
+            <ul class="tips">
+              <li><b>Impulso:</b> eres invulnerable mientras dura. Úsalo para atravesar balas.</li>
+              <li><b>EMP:</b> se carga eliminando enemigos. Borra todas las balas cercanas y daña a todo lo que toque.</li>
+              <li><b>Cristales:</b> los enemigos sueltan experiencia. Al subir de nivel eliges 1 de 3 mejoras.</li>
+              <li><b>Combo:</b> encadena eliminaciones para multiplicar tus puntos. Recibir daño lo reinicia.</li>
+              <li><b>Avisos:</b> las zonas y líneas de colores anuncian ataques. ¡Sal de ellas!</li>
+            </ul>
+          </div>
+          <div class="howto-card">
+            <h3>Enemigos de TrumCorp</h3>
+            <ul class="tips">
+              <li><b class="c-grunt">Dron cobrador:</b> te persigue sin descanso.</li>
+              <li><b class="c-runner">Corredor:</b> rápido y en zigzag.</li>
+              <li><b class="c-shooter">Artillero:</b> mantiene distancia y dispara ráfagas.</li>
+              <li><b class="c-tank">Blindado:</b> lento, resistente, dispara balas pesadas.</li>
+              <li><b class="c-kamikaze">Kamikaze:</b> parpadea y explota. ¡Aléjate!</li>
+              <li><b class="c-sniper">Francotirador:</b> apunta con un láser rojo antes de disparar.</li>
+              <li><b class="c-splitter">Divisor:</b> se parte en fragmentos al morir.</li>
+            </ul>
           </div>
         </div>
+        <div class="row-end"><button class="btn btn-ghost" data-act="back" data-autofocus>Volver</button></div>
       </div>
-    </div>
+      <footer class="prompt-bar"><span><kbd data-g="back"></kbd> Volver</span></footer>
+    </section>
 
-    <div id="pauseScreen" class="overlay hide">
-      <div class="container">
-        <div class="row justify-content-center align-items-center min-vh-100">
-          <div class="col-lg-6 col-md-8">
-            <div class="card bg-dark bg-opacity-90 border-0 shadow-lg">
-              <div class="card-body text-center p-5">
-                <!-- Icono de pausa -->
-                <div class="mb-4">
-                  <i class="bi bi-pause-circle text-info display-1 mb-3"></i>
-                  <h2 class="display-4 fw-bold text-white mb-3">Juego Pausado</h2>
-                </div>
-
-                <!-- Controles de volumen -->
-                <div class="card bg-info bg-opacity-25 border-info mb-4">
-                  <div class="card-header bg-transparent border-info">
-                    <h3 class="h5 mb-0 text-white">
-                      <i class="bi bi-sliders me-2"></i>Configuración de Audio
-                    </h3>
-                  </div>
-                  <div class="card-body">
-                    <div class="mb-4">
-                      <label for="volumeMusic" class="form-label text-white">
-                        <i class="bi bi-music-note-beamed me-2"></i>Volumen de Música
-                      </label>
-                      <div class="d-flex align-items-center gap-3">
-                        <i class="bi bi-volume-mute text-white"></i>
-                        <input type="range" class="form-range flex-grow-1" id="volumeMusic" 
-                               min="0" max="1" step="0.01" value="0.6">
-                        <i class="bi bi-volume-up text-white"></i>
-                        <span id="volumeMusicValue" class="text-white badge bg-secondary">60%</span>
-                      </div>
-                    </div>
-                    <div class="mb-3">
-                      <label for="volumeSfx" class="form-label text-white">
-                        <i class="bi bi-soundwave me-2"></i>Volumen de Efectos
-                      </label>
-                      <div class="d-flex align-items-center gap-3">
-                        <i class="bi bi-volume-mute text-white"></i>
-                        <input type="range" class="form-range flex-grow-1" id="volumeSfx" 
-                               min="0" max="1" step="0.01" value="0.9">
-                        <i class="bi bi-volume-up text-white"></i>
-                        <span id="volumeSfxValue" class="text-white badge bg-secondary">90%</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Botones de acción -->
-                <div class="d-grid gap-3 mb-4">
-                  <button id="resumeBtn" class="btn btn-success btn-lg">
-                    <i class="bi bi-play-circle me-2"></i>Continuar Juego
-                  </button>
-                  <button id="settingsBtn" class="btn btn-outline-secondary btn-lg">
-                    <i class="bi bi-gear me-2"></i>Configuración
-                  </button>
-                  <button id="quitBtn" class="btn btn-outline-danger btn-lg">
-                    <i class="bi bi-box-arrow-right me-2"></i>Salir al Menú
-                  </button>
-                </div>
-
-                <!-- Información -->
-                <div class="alert alert-secondary bg-opacity-25 border-secondary">
-                  <h6 class="alert-heading">
-                    <i class="bi bi-info-circle me-2"></i>Consejo
-                  </h6>
-                  <p class="mb-0">Presiona <kbd>ESC</kbd> o <kbd>P</kbd> para pausar y reanudar rápidamente.</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+    <!-- ============ PAUSA ============ -->
+    <section class="screen dim" id="scr-pause" data-back="resume">
+      <div class="panel narrow">
+        <h2 class="screen-title">Pausa</h2>
+        <p class="pause-obj" id="pauseObjective"></p>
+        <nav class="menu-list">
+          <button class="btn" data-act="resume" data-autofocus>Continuar</button>
+          <button class="btn" data-act="restart">Reiniciar</button>
+          <button class="btn" data-act="options">Opciones</button>
+          <button class="btn" data-act="quit">Salir al menú</button>
+        </nav>
+        <div class="pause-build" id="pauseBuild"></div>
       </div>
-    </div>
-  </div>
+      <footer class="prompt-bar"><span><kbd data-g="confirm"></kbd> Aceptar</span><span><kbd data-g="back"></kbd> Continuar</span></footer>
+    </section>
 
-  <canvas id="gameCanvas" width="960" height="640"></canvas>
-
-  <!-- HUD del juego -->
-  <div id="hud" class="overlay hide">
-    <div class="hud-item wave">
-      <i class="bi bi-flag-fill text-warning"></i>
-      <span>Oleada <span id="wave">0</span></span>
-    </div>
-    <div class="hud-item score">
-      <i class="bi bi-star-fill text-warning"></i>
-      <span>Puntos <span id="score">0</span></span>
-    </div>
-    <div class="hud-item level">
-      <i class="bi bi-trophy-fill text-info"></i>
-      <span>Nivel <span id="level">1</span></span>
-    </div>
-    <div class="hud-item xp">
-      <i class="bi bi-lightning-fill text-success"></i>
-      <span>XP <span id="xp">0</span>/<span id="xpToNext">100</span></span>
-    </div>
-    <div class="hud-item kills">
-      <i class="bi bi-skull-fill text-danger"></i>
-      <span>Kills <span id="kills">0</span></span>
-    </div>
-    <div class="hud-item skills">
-      <i class="bi bi-star-fill text-warning"></i>
-      <span>Habilidades <span id="skillPoints">0</span></span>
-    </div>
-    <div class="hud-item health-bar">
-      <div class="health-header">
-        <i class="bi bi-heart-fill text-danger"></i>
-        <span id="playerName">Tibocs</span>
+    <!-- ============ SUBIDA DE NIVEL ============ -->
+    <section class="screen dim" id="scr-levelup">
+      <div class="levelup-wrap">
+        <h2 class="lv-title" id="lvTitle">¡NIVEL 2!</h2>
+        <p class="lv-sub" id="lvSub">Elige una mejora</p>
+        <div class="cards" id="lvCards"></div>
+        <div class="build-row" id="lvBuild"></div>
       </div>
-      <div class="health-container">
-        <div class="health-bar-bg">
-          <div id="healthBar" class="health-bar-fill"></div>
-        </div>
-        <span id="healthText">100/100</span>
+      <footer class="prompt-bar"><span><kbd data-g="nav"></kbd> Elegir</span><span><kbd data-g="confirm"></kbd> Aceptar</span></footer>
+    </section>
+
+    <!-- ============ RESULTADO ============ -->
+    <section class="screen dim" id="scr-result">
+      <div class="panel narrow result">
+        <div class="result-kicker" id="resKicker"></div>
+        <h2 class="result-title" id="resTitle"></h2>
+        <p class="result-sub" id="resSub"></p>
+        <div class="rank" id="resRank"></div>
+        <div class="stats" id="resStats"></div>
+        <nav class="menu-list" id="resButtons"></nav>
       </div>
+      <footer class="prompt-bar"><span><kbd data-g="nav"></kbd> Navegar</span><span><kbd data-g="confirm"></kbd> Aceptar</span></footer>
+    </section>
+
+    <!-- ============ CONFIRMAR ============ -->
+    <section class="screen dim" id="scr-confirm" data-back="confirm-no">
+      <div class="panel narrow">
+        <h2 class="screen-title" id="confirmText">¿Seguro?</h2>
+        <p class="screen-sub" id="confirmSub"></p>
+        <nav class="menu-list">
+          <button class="btn" data-act="confirm-no" data-autofocus>No</button>
+          <button class="btn btn-danger" data-act="confirm-yes">Sí</button>
+        </nav>
+      </div>
+      <footer class="prompt-bar"><span><kbd data-g="confirm"></kbd> Aceptar</span><span><kbd data-g="back"></kbd> Cancelar</span></footer>
+    </section>
+  </div>
+
+  <!-- ============ DIÁLOGO ============ -->
+  <div id="dialogue">
+    <div class="dlg-box">
+      <canvas class="dlg-portrait" id="dlgPortrait" width="128" height="128"></canvas>
+      <div class="dlg-body">
+        <div class="dlg-name" id="dlgName"></div>
+        <div class="dlg-text" id="dlgText"></div>
+      </div>
+      <div class="dlg-hint"><span><kbd data-g="confirm"></kbd> Continuar</span><span><kbd data-g="skip"></kbd> Saltar</span></div>
     </div>
   </div>
 
-  <!-- Indicador de guardado automático -->
-  <div id="saveIndicator" class="save-indicator"> Partida guardada</div>
+  <div id="toast"></div>
 
-  <!-- Pantalla de nivel up -->
-  <div id="levelUp" class="overlay hide">
-    <div class="container">
-      <div class="row justify-content-center align-items-center min-vh-100">
-        <div class="col-lg-10 col-md-12">
-          <div class="card bg-dark bg-opacity-90 border-0 shadow-lg">
-            <div class="card-body text-center p-4 p-md-5">
-              <div class="mb-4">
-                <i class="bi bi-trophy-fill text-warning display-1 mb-3"></i>
-                <h2 class="lvl-title display-5 fw-bold text-white mb-2">¡Nivel Completado!</h2>
-                <p class="lead text-info mb-3">Elige tus mejoras con sabiduría</p>
-                <div class="badge bg-success p-2">
-                  <i class="bi bi-star-fill me-1"></i>
-                  <span id="skillPointsLevelUp">1</span> Punto(s) de Habilidad Disponible(s)
-                </div>
-              </div>
-
-              <div class="row g-3 g-md-4 mb-4">
-                <div class="col-lg-4 col-md-6">
-                  <div class="card bg-secondary bg-opacity-25 border-secondary h-100">
-                    <div class="card-body">
-                      <div class="d-flex align-items-center justify-content-between mb-3">
-                        <h5 class="card-title text-white mb-0"><i class="bi bi-lightning-fill text-warning me-2"></i>Velocidad</h5>
-                        <span class="upgrade-level badge bg-primary">0/10</span>
-                      </div>
-                      <p class="text-white-50 small mb-3">Aumenta tu velocidad de movimiento</p>
-                      <div class="btn-group w-100" role="group">
-                        <button class="upgrade-btn-minus btn btn-outline-danger flex-fill" data-upgrade="speed" title="Restar punto"><i class="bi bi-dash"></i></button>
-                        <button class="upgrade-btn-main btn btn-success flex-fill" data-upgrade="speed"><i class="bi bi-plus"></i> Mejorar</button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div class="col-lg-4 col-md-6">
-                  <div class="card bg-secondary bg-opacity-25 border-secondary h-100">
-                    <div class="card-body">
-                      <div class="d-flex align-items-center justify-content-between mb-3">
-                        <h5 class="card-title text-white mb-0"><i class="bi bi-fire text-danger me-2"></i>Daño</h5>
-                        <span class="upgrade-level badge bg-primary">0/10</span>
-                      </div>
-                      <p class="text-white-50 small mb-3">Incrementa el daño de tus disparos</p>
-                      <div class="btn-group w-100" role="group">
-                        <button class="upgrade-btn-minus btn btn-outline-danger flex-fill" data-upgrade="damage" title="Restar punto"><i class="bi bi-dash"></i></button>
-                        <button class="upgrade-btn-main btn btn-success flex-fill" data-upgrade="damage"><i class="bi bi-plus"></i> Mejorar</button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div class="col-lg-4 col-md-6">
-                  <div class="card bg-secondary bg-opacity-25 border-secondary h-100">
-                    <div class="card-body">
-                      <div class="d-flex align-items-center justify-content-between mb-3">
-                        <h5 class="card-title text-white mb-0"><i class="bi bi-shield-fill text-info me-2"></i>Defensa</h5>
-                        <span class="upgrade-level badge bg-primary">0/10</span>
-                      </div>
-                      <p class="text-white-50 small mb-3">Mejora tu resistencia al daño</p>
-                      <div class="btn-group w-100" role="group">
-                        <button class="upgrade-btn-minus btn btn-outline-danger flex-fill" data-upgrade="defense" title="Restar punto"><i class="bi bi-dash"></i></button>
-                        <button class="upgrade-btn-main btn btn-success flex-fill" data-upgrade="defense"><i class="bi bi-plus"></i> Mejorar</button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div class="col-lg-4 col-md-6">
-                  <div class="card bg-secondary bg-opacity-25 border-secondary h-100">
-                    <div class="card-body">
-                      <div class="d-flex align-items-center justify-content-between mb-3">
-                        <h5 class="card-title text-white mb-0"><i class="bi bi-bullseye text-warning me-2"></i>Doble Cañón</h5>
-                        <span class="upgrade-level badge bg-primary">0/5</span>
-                      </div>
-                      <p class="text-white-50 small mb-3">Dispara dos proyectiles simultáneamente</p>
-                      <div class="btn-group w-100" role="group">
-                        <button class="upgrade-btn-minus btn btn-outline-danger flex-fill" data-upgrade="dualShot" title="Restar punto"><i class="bi bi-dash"></i></button>
-                        <button class="upgrade-btn-main btn btn-success flex-fill" data-upgrade="dualShot"><i class="bi bi-plus"></i> Mejorar</button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div class="col-lg-4 col-md-6">
-                  <div class="card bg-secondary bg-opacity-25 border-secondary h-100">
-                    <div class="card-body">
-                      <div class="d-flex align-items-center justify-content-between mb-3">
-                        <h5 class="card-title text-white mb-0"><i class="bi bi-speedometer2 text-success me-2"></i>Vel. Disparo</h5>
-                        <span class="upgrade-level badge bg-primary">0/10</span>
-                      </div>
-                      <p class="text-white-50 small mb-3">Reduce el tiempo entre disparos</p>
-                      <div class="btn-group w-100" role="group">
-                        <button class="upgrade-btn-minus btn btn-outline-danger flex-fill" data-upgrade="fireRate" title="Restar punto"><i class="bi bi-dash"></i></button>
-                        <button class="upgrade-btn-main btn btn-success flex-fill" data-upgrade="fireRate"><i class="bi bi-plus"></i> Mejorar</button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div class="col-lg-4 col-md-6">
-                  <div class="card bg-secondary bg-opacity-25 border-secondary h-100">
-                    <div class="card-body">
-                      <div class="d-flex align-items-center justify-content-between mb-3">
-                        <h5 class="card-title text-white mb-0"><i class="bi bi-triangle-fill text-danger me-2"></i>Triple Cañón</h5>
-                        <span class="upgrade-level badge bg-primary">0/3</span>
-                      </div>
-                      <p class="text-white-50 small mb-3">Dispara tres proyectiles en abanico</p>
-                      <div class="btn-group w-100" role="group">
-                        <button class="upgrade-btn-minus btn btn-outline-danger flex-fill" data-upgrade="tripleShot" title="Restar punto"><i class="bi bi-dash"></i></button>
-                        <button class="upgrade-btn-main btn btn-success flex-fill" data-upgrade="tripleShot"><i class="bi bi-plus"></i> Mejorar</button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div class="d-grid gap-2 d-md-flex justify-content-md-center">
-                <button id="closeUpgradeBtn" class="btn btn-outline-primary btn-lg hide">
-                  <i class="bi bi-x-circle me-2"></i>Cerrar y Continuar
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+  <!-- ============ CONTROLES TÁCTILES ============ -->
+  <div id="touch">
+    <div class="joy" id="joyLeft"><div class="joy-knob"></div></div>
+    <div class="joy" id="joyRight"><div class="joy-knob"></div></div>
+    <button class="tbtn" id="tDash" aria-label="Impulso">⇶</button>
+    <button class="tbtn" id="tEmp" aria-label="EMP">ϟ</button>
+    <button class="tbtn small" id="tPause" aria-label="Pausa">II</button>
   </div>
-  
-  <!-- Top controls: fullscreen y pause -->
-  <div id="topControls" class="overlay top-controls hide">
-    <button id="fullscreenBtn" aria-label="Pantalla completa">
-      <i class="bi bi-fullscreen"></i>
-    </button>
-    <button id="pauseBtn" class="mobile-pause" aria-label="Pausar juego">
-      <i class="bi bi-pause-fill"></i>
-    </button>
-  </div>
-  
-  <!-- Mobile virtual sticks -->
-  <div id="joyLeft" class="joy overlay hide">
-    <div class="joy-base"></div>
-    <div class="joy-knob"></div>
-  </div>
-  <div id="joyRight" class="joy overlay hide">
-    <div class="joy-base"></div>
-    <div class="joy-knob"></div>
-  </div>
-  
-  <script src="js/no-refresh.js"></script>
+
   <script type="module" src="js/main.js"></script>
 </body>
-
 </html>
