@@ -13,6 +13,12 @@ function stick(x, y, dz = 0.2) {
   return { x: (x / m) * nm, y: (y / m) * nm, m: nm }
 }
 
+function padActive(p) {
+  for (const b of p.buttons) if (b && (b.pressed || b.value > 0.5)) return true
+  for (let i = 0; i < Math.min(4, p.axes.length); i++) if (Math.abs(p.axes[i]) > 0.5) return true
+  return false
+}
+
 export default class Input {
   constructor(canvas) {
     this.canvas = canvas
@@ -76,7 +82,35 @@ export default class Input {
     window.addEventListener('mouseup', (e) => { if (e.button === 0) this.mouse.down = false })
     this.canvas.addEventListener('contextmenu', (e) => e.preventDefault())
 
+    // Mandos: guardar referencias de los eventos (respaldo para navegadores que no
+    // actualizan getGamepads() hasta recibir el evento, p.ej. Firefox/Safari)
+    this.eventPads = new Map()
+    window.addEventListener('gamepadconnected', (e) => {
+      this.eventPads.set(e.gamepad.index, e.gamepad)
+      this.padIndex = e.gamepad.index
+    })
+    window.addEventListener('gamepaddisconnected', (e) => {
+      this.eventPads.delete(e.gamepad.index)
+      if (this.padIndex === e.gamepad.index) this.padIndex = -1
+    })
+
     this._bindTouch()
+  }
+
+  // Lista de mandos conectados; nunca lanza (getGamepads() puede lanzar SecurityError
+  // si la página está en un iframe sin permiso "gamepad", lo que congelaría el bucle)
+  _readPads() {
+    let list = []
+    try {
+      if (navigator.getGamepads) list = navigator.getGamepads() || []
+      else if (navigator.webkitGetGamepads) list = navigator.webkitGetGamepads() || []
+    } catch (e) {
+      list = []
+    }
+    const out = []
+    for (const p of list) if (p && p.connected !== false && p.buttons && p.buttons.length) out.push(p)
+    if (!out.length) for (const p of this.eventPads.values()) if (p && p.connected !== false) out.push(p)
+    return out
   }
 
   _bindTouch() {
@@ -134,14 +168,18 @@ export default class Input {
 
   // ---------- por frame ----------
   update(dt) {
-    const pads = navigator.getGamepads ? navigator.getGamepads() : []
-    let pad = this.padIndex >= 0 && pads ? pads[this.padIndex] : null
-    if (!pad || !pad.connected) {
-      pad = null
-      for (const p of pads || []) if (p && p.connected) { pad = p; this.padIndex = p.index; break }
+    const pads = this._readPads()
+    let pad = null
+    // Usa el mando que el jugador esté tocando (evita quedarse con un mando virtual/fantasma en el índice 0)
+    for (const p of pads) {
+      if (p.index !== this.padIndex && padActive(p)) { pad = p; this.padIndex = p.index; break }
     }
+    if (!pad) pad = pads.find((p) => p.index === this.padIndex) || null
+    if (!pad && pads.length) { pad = pads.find(padActive) || pads[0]; this.padIndex = pad.index }
+    if (!pad) this.padIndex = -1
+    const switched = !!pad && (!this.pad || pad.index !== this.pad.index)
     this.pad = pad
-    this.prevBtn = this.btn
+    this.prevBtn = switched ? [] : this.btn
     this.anyPadPress = false
     if (pad) {
       this.btn = pad.buttons.map((b) => b.pressed || b.value > 0.5)
